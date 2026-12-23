@@ -33,8 +33,8 @@ await listen('engine', ({ kind, payload }) => {
   if (kind === 'player') engine.player = true;
   emit(kind, payload);
 });
-// The page may have been ready before we started listening.
-send({ op: 'hello' });
+// The page may have been ready before we started listening. On a cold start its window may not exist yet: then it reports by itself.
+send({ op: 'hello' }).catch(() => {});
 
 const timeout = (ms) => new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('timeout'), { offline: true })), ms));
 

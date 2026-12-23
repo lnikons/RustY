@@ -33,11 +33,11 @@ RustY відкриває офіційну сторінку music.youtube.com у 
 
 ## Збірка
 
-Потрібні [Rust](https://rustup.rs), Node.js 20+ і Visual Studio Build Tools (C++).
+Потрібні [Rust](https://rustup.rs), Node.js 22+ і Visual Studio Build Tools (C++).
 
 ```powershell
 cargo test --manifest-path src-tauri/Cargo.toml
-node --test tests/
+node --test "tests/*.test.mjs"
 npx @tauri-apps/cli@2 build --no-bundle
 ```
 
