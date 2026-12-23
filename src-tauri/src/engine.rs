@@ -2,6 +2,7 @@
 
 use crate::{system, BROWSER_ARGS};
 use serde_json::{json, Value};
+use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 const HOME: &str = "https://music.youtube.com/";
@@ -12,8 +13,9 @@ const LOGOUT: &str = "https://music.youtube.com/logout";
 fn allowed(url: &Url) -> bool {
     let Some(host) = url.host_str() else { return url.scheme() == "about" };
     let google_accounts = host.strip_prefix("accounts.google.").is_some_and(|tld| {
-        let parts: Vec<_> = tld.split('.').collect();
-        parts.len() <= 2 && parts.iter().all(|p| (2..=3).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_lowercase()))
+        // Google's country sites: google.de, google.co.uk, google.com.ua. Other endings may belong to anyone.
+        let country = tld.strip_prefix("co.").or(tld.strip_prefix("com.")).unwrap_or(tld);
+        country.len() == 2 && country.bytes().all(|b| b.is_ascii_lowercase())
     });
     url.scheme() == "https" && (google_accounts || ["youtube.com", "google.com"].iter().any(|d| host == *d || host.ends_with(&format!(".{d}"))))
 }
@@ -28,6 +30,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .additional_browser_args(BROWSER_ARGS)
         .initialization_script(include_str!("engine.js"))
         .on_navigation(allowed)
+        // The page has no reason to open windows or put files on the disk.
+        .on_new_window(|_, _| NewWindowResponse::Deny)
+        .on_download(|_, _| false)
         .build()?;
     Ok(())
 }
@@ -108,10 +113,26 @@ mod tests {
 
     #[test]
     fn only_google_and_youtube_load_in_the_engine() {
-        for ok in ["https://music.youtube.com/", "https://accounts.google.com/x", "https://accounts.google.com.ua/x", "https://consent.youtube.com/m"] {
+        for ok in [
+            "https://music.youtube.com/",
+            "https://accounts.google.com/x",
+            "https://accounts.google.com.ua/x",
+            "https://accounts.google.de/x",
+            "https://accounts.google.co.uk/x",
+            "https://consent.youtube.com/m",
+        ] {
             assert!(allowed(&ok.parse().unwrap()), "{ok}");
         }
-        for bad in ["https://evil.com/", "http://music.youtube.com/", "https://notyoutube.com/", "https://accounts.google.evil.com/", "file:///c:/x"] {
+        for bad in [
+            "https://evil.com/",
+            "http://music.youtube.com/",
+            "https://notyoutube.com/",
+            "https://accounts.google.evil.com/",
+            "https://accounts.google.xyz/",
+            "https://accounts.google.ab.cd/",
+            "https://music.youtube.com@evil.com/",
+            "file:///c:/x",
+        ] {
             assert!(!allowed(&bad.parse().unwrap()), "{bad}");
         }
     }

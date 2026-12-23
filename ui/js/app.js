@@ -148,7 +148,7 @@ function bindSearch() {
 }
 
 // ---------- player ----------
-const range = (act, max, value, label) => `<input type="range" data-r="${act}" min="0" max="${max}" step="any" value="${value}" aria-label="${label}" style="--p:${max ? (value / max) * 100 : 0}%">`;
+const range = (act, max, value, label) => (max = Number(max) || 0, value = Number(value) || 0, `<input type="range" data-r="${act}" min="0" max="${max}" step="any" value="${value}" aria-label="${label}" style="--p:${max ? (value / max) * 100 : 0}%">`);
 const timeline = () => `<div class="tl"><span class="t0">0:00</span>${range('seek', player.duration || 1, Pl.position(), t('seek'))}<span class="t1">${time(player.duration)}</span></div>`;
 const controls = () => `<div class="ctl">${btn('shuffle', t('shuffle'), 'shuffle', 18, player.shuffle ? 'act' : '')}${btn('prev', t('prev'), 'skip-back')}<button class="pp" data-act="toggle-play" aria-label="${player.playing ? t('pause') : t('play')}">${icon(player.playing ? 'pause-fill' : 'play-fill', 20)}</button>${btn('next', t('next'), 'skip-forward')}${btn('repeat', t('repeat'), player.repeat === 'one' ? 'repeat-1' : 'repeat', 18, player.repeat !== 'off' ? 'act' : '')}</div>`;
 

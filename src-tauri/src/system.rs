@@ -118,17 +118,25 @@ pub fn quit_app(app: AppHandle) {
 /// Opens a page in the default browser. Only our repository and YouTube Music are allowed.
 #[tauri::command]
 pub fn open_link(url: String) -> Result<(), String> {
-    let ok = url == REPO || url.starts_with(&format!("{REPO}/")) || url.starts_with("https://music.youtube.com/");
-    if !ok || url.contains(char::is_whitespace) {
+    // Checked and opened in its parsed form, so "..", "@" and quotes can't change where it leads.
+    let url: tauri::Url = url.parse().map_err(|_| "bad url")?;
+    if !link_allowed(&url) {
         return Err("link is not allowed".into());
     }
-    open::that(url).map_err(|e| e.to_string())
+    open::that(url.as_str()).map_err(|e| e.to_string())
+}
+
+fn link_allowed(url: &tauri::Url) -> bool {
+    let link = url.as_str();
+    link == REPO || link.starts_with(&format!("{REPO}/")) || link.starts_with("https://music.youtube.com/")
 }
 
 fn image_host_allowed(url: &tauri::Url) -> bool {
     let host = url.host_str().unwrap_or_default();
     url.scheme() == "https" && (host == "i.ytimg.com" || host.ends_with(".googleusercontent.com") || host.ends_with(".ggpht.com"))
 }
+
+const MAX_IMAGE: usize = 10 * 1024 * 1024;
 
 /// Cover bytes for reading colors (a canvas can't read pixels of images from another site).
 #[tauri::command]
@@ -137,8 +145,25 @@ pub async fn fetch_image(url: String) -> Result<tauri::ipc::Response, String> {
     if !image_host_allowed(&url) {
         return Err("host is not allowed".into());
     }
-    let r = reqwest::get(url).await.and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?;
-    Ok(tauri::ipc::Response::new(r.bytes().await.map_err(|e| e.to_string())?.to_vec()))
+    // No redirects: they could lead away from the hosts checked above.
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .https_only(true)
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let mut r = client.get(url).send().await.map_err(|e| e.to_string())?;
+    if !r.status().is_success() {
+        return Err(format!("HTTP {}", r.status()));
+    }
+    let mut data = Vec::new();
+    while let Some(part) = r.chunk().await.map_err(|e| e.to_string())? {
+        if data.len() + part.len() > MAX_IMAGE {
+            return Err("image is too big".into());
+        }
+        data.extend_from_slice(&part);
+    }
+    Ok(tauri::ipc::Response::new(data))
 }
 
 #[cfg(windows)]
@@ -177,7 +202,25 @@ pub fn watch_accent(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::image_host_allowed;
+    use super::{image_host_allowed, link_allowed};
+
+    #[test]
+    fn links_stay_in_our_repository_and_youtube_music() {
+        for ok in ["https://github.com/lnikons/RustY", "https://github.com/lnikons/RustY/releases/tag/v1.0.0", "https://music.youtube.com/watch?v=x"] {
+            assert!(link_allowed(&ok.parse().unwrap()), "{ok}");
+        }
+        for bad in [
+            "https://github.com/lnikons/RustY/../../evil/x",
+            "https://github.com/lnikons/RustY/%2e%2e/%2e%2e/evil",
+            "https://github.com/lnikons/RustY.evil",
+            "https://music.youtube.com@evil.com/",
+            "https://music.youtube.com.evil.com/",
+            "http://music.youtube.com/",
+            "file:///c:/windows/system32/calc.exe",
+        ] {
+            assert!(!link_allowed(&bad.parse().unwrap()), "{bad}");
+        }
+    }
 
     #[test]
     fn images_come_only_from_google_hosts() {

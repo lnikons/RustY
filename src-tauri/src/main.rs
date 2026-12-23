@@ -10,11 +10,13 @@ mod system;
 mod themes;
 mod update;
 
+use tauri::webview::NewWindowResponse;
 use tauri::{LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 /// Both windows share one browser process, so these must be identical for both.
-/// The first list is Tauri's default; the rest keeps music going while windows are hidden.
-pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+/// Tauri also turns SmartScreen off by default; we leave it on, because people sign in to Google here.
+/// The rest keeps music going while windows are hidden.
+pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI \
     --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling \
     --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
 
@@ -39,6 +41,8 @@ fn main() {
                 .visible(false)
                 .additional_browser_args(BROWSER_ARGS)
                 .on_navigation(|url| url.host_str() == Some("tauri.localhost") || url.scheme() == "tauri")
+                .on_new_window(|_, _| NewWindowResponse::Deny)
+                .on_download(|_, _| false)
                 .build()?;
             engine::create(handle)?;
             system::setup_tray(handle)?;

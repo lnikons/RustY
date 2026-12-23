@@ -24,7 +24,7 @@ function persist() {
 export function restore() {
   try {
     const q = JSON.parse(localStorage.queue ?? 'null');
-    if (q?.queue?.length) Object.assign(player, { queue: q.queue, index: q.index, source: q.source, duration: q.queue[q.index]?.duration ?? 0 });
+    if (q?.queue?.length) Object.assign(player, { queue: q.queue, index: q.index, source: q.source, duration: Number(q.queue[q.index]?.duration) || 0 });
   } catch { /* start empty */ }
 }
 
@@ -32,7 +32,7 @@ let cued = false; // the current song is loaded in the page
 function start(time = 0) {
   const song = current();
   if (!song) return;
-  Object.assign(player, { time, at: performance.now(), duration: song.duration || 0, loading: true, playing: true, ad: false });
+  Object.assign(player, { time, at: performance.now(), duration: Number(song.duration) || 0, loading: true, playing: true, ad: false });
   resumeAt = time;
   cued = engine.player;
   if (engine.player) send({ op: 'load', video: song.id, start: time });
@@ -194,7 +194,9 @@ engine.addEventListener('ready', (e) => {
   } else send({ op: 'volume', value: S.get('volume') });
 });
 engine.addEventListener('state', (e) => {
-  const s = e.detail;
+  // Numbers from the page end up in markup: make sure that is what they are.
+  const d = e.detail;
+  const s = { id: d.id, ad: !!d.ad, state: Number(d.state) || 0, time: Number(d.time) || 0, duration: Number(d.duration) || 0 };
   if (s.id !== current()?.id) return;
   const was = [player.playing, player.loading, player.ad, player.duration].join();
   player.ad = s.ad;
