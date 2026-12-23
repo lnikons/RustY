@@ -1,0 +1,17 @@
+{
+  "identifier": "engine",
+  "description": "The hidden YouTube Music window may only report events",
+  "windows": [
+    "engine"
+  ],
+  "local": false,
+  "remote": {
+    "urls": [
+      "https://music.youtube.com/*",
+      "https://consent.youtube.com/*"
+    ]
+  },
+  "permissions": [
+    "allow-engine-event"
+  ]
+}

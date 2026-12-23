@@ -1,0 +1,156 @@
+// Page contents. Each page returns { html, after?(el), more? } for the router in app.js.
+import * as A from './api.js';
+import { engine, invoke } from './bridge.js';
+import { getLang, LANGS, t } from './i18n.js';
+import { library, noteSongs } from './library.js';
+import * as S from './settings.js';
+import * as Th from './theme.js';
+import * as U from './update.js';
+import { $, big, btn, card, cover, esc, head, icon, note, quick, ref, row, shelf } from './ui.js';
+import { sized } from './parse.js';
+
+const pad = (html) => `<div class="pad">${html}</div>`;
+const pills = (list, act) => `<div class="pills">${list.map((c) => `<button class="pill${c.on ? ' on' : ''}" data-act="${act}" data-v="${esc(c.v)}" aria-pressed="${!!c.on}">${esc(c.name)}</button>`).join('')}</div>`;
+const songsIn = (list) => list.flatMap((s) => s.items).filter((x) => x.kind === 'song');
+const loginNote = (msg) => note(msg, big('login', t('loginGoogle'), '', 'prim'));
+
+/** Loads the next part of a page when its end comes into view. */
+const endless = (next, load, append) => {
+  let busy = false;
+  return async () => {
+    if (busy || !next) return;
+    busy = true;
+    try {
+      const c = await load(next);
+      next = c.next;
+      noteSongs([...c.items, ...songsIn(c.sections)]);
+      append(c);
+    } catch { next = null; }
+    busy = false;
+  };
+};
+const addShelves = (c) => $('#page .pad').insertAdjacentHTML('beforeend', c.sections.map((s) => shelf(s)).join(''));
+
+export const pages = {
+  async home({ params = '' }) {
+    const h = await A.home(params);
+    noteSongs(songsIn(h.sections));
+    const chips = [{ name: t('all'), v: '', on: !params }, ...h.chips.map((c) => ({ name: c.name, v: c.params, on: c.params === params || (params && c.selected) }))];
+    return { html: pad(pills(chips, 'home-chip') + (h.sections.map((s) => shelf(s)).join('') || note(t('empty')))), more: endless(h.next, A.more, addShelves) };
+  },
+
+  async search({ q = '', params = '', chips }) {
+    if (!q) return { html: note(t('searchStart')) };
+    const r = await A.search(q, params);
+    chips ??= r.chips;
+    const bar = pills([{ name: t('all'), v: '', on: !params }, ...chips.map((c) => ({ name: c.name, v: c.params, on: c.params === params }))], 'search-chip');
+    let top = '';
+    if (r.top) {
+      const x = r.top;
+      const songs = x.songs.filter((s) => s.kind === 'song');
+      top = `<div class="top"><section class="shelf">${head(t('topResult'))}<div class="best" data-i="${ref(x)}"><button class="open${x.kind === 'artist' ? ' round' : ''}" data-act="open" aria-label="${esc(x.title)}">${cover(x.image, 116)}</button><div><a href="#" class="name" data-act="open">${esc(x.title)}</a><span class="su">${esc(x.subtitle)}</span></div><div class="acts">${big('best-play', t('play'), 'play-fill', 'prim')}</div></div></section>
+        ${songs.length ? `<section class="shelf">${head(t('songs'))}<div class="mixed" data-list="${ref(songs)}">${songs.map((s, i) => quick(s, i)).join('')}</div></section>` : ''}</div>`;
+    }
+    const body = r.sections.map((s) => (params ? { ...s, title: '', more: null } : s)).map((s) => shelf(s.list ? { ...s, loose: true, list: s.items.every((i) => i.kind === 'song') } : s)).join('');
+    const nothing = !r.top && !r.sections.length;
+    const next = params ? r.sections.at(-1)?.next : null;
+    return {
+      html: pad(bar + top + (nothing ? note(t('nothing', q)) : body)), chips,
+      more: endless(next, A.searchMore, (c) => $('#page .pad').insertAdjacentHTML('beforeend', shelf({ title: '', items: c.items, loose: true, list: c.items.every((i) => i.kind === 'song') }))),
+    };
+  },
+
+  async library({ tab = 'playlists' }) {
+    if (!engine.loggedIn) return { html: loginNote(t('libraryLogin')) };
+    const ids = { playlists: 'FEmusic_liked_playlists', albums: 'FEmusic_liked_albums', songs: 'FEmusic_liked_videos', artists: 'FEmusic_library_corpus_track_artists', history: 'FEmusic_history' };
+    const g = await A.generic(ids[tab]);
+    noteSongs(songsIn(g.sections));
+    const bar = pills(Object.keys(ids).map((k) => ({ name: t(k), v: k, on: k === tab })), 'lib-tab');
+    const list = g.sections.map((s) => ({ ...s, items: s.items.filter((i) => i.kind !== 'browse' && i.target?.id !== 'SE') }));
+    // Library artists come as rows; show them as round cards like everything else.
+    const cards = ['playlists', 'albums', 'artists'].includes(tab);
+    const body = list.some((s) => s.items.length) ? list.map((s) => (cards ? `<section class="shelf"><div class="grid">${s.items.map(card).join('')}</div></section>` : shelf({ ...s, list: true }, { wrap: true }))).join('') : note(t('empty'));
+    return {
+      html: pad(`<div class="ph"><h1>${t('library')}</h1>${big('new-playlist', t('newPlaylist'), 'plus')}</div>${bar}${body}`),
+      more: endless(g.sections[0]?.next, A.more, (c) => (cards ? $('#page .grid').insertAdjacentHTML('beforeend', c.items.map(card).join('')) : addShelves({ sections: [{ title: '', items: c.items, list: true }] }))),
+    };
+  },
+
+  album: ({ id }) => collection(id, 'album'),
+  playlist: ({ id }) => collection(id, 'playlist'),
+
+  async artist({ id }) {
+    const a = await A.artist(id);
+    noteSongs(songsIn(a.sections));
+    const col = await Th.coverColors(sized(a.image, 200));
+    return {
+      data: a,
+      html: `<header class="hero artist" style="${Th.headerStyle(col)}"><div class="info"><h1>${esc(a.title)}</h1>${a.listeners ? `<p>${esc(a.listeners)}</p>` : ''}
+        <div class="acts">${a.play ? big('artist-play', t('play'), 'play-fill', 'solid') : ''}${a.radio ? big('artist-radio', t('radio'), 'radio', 'soft') : ''}${a.channel ? big('follow', a.subscribed ? t('following') : t('follow'), a.subscribed ? 'check' : 'plus', 'soft') : ''}</div></div>${a.image ? `<img src="${esc(a.image)}" alt="">` : ''}</header>
+        ${pad(a.sections.map((s) => shelf(s)).join('') + (a.description ? `<section class="shelf">${head(t('about'))}<p class="bio">${esc(a.description)}</p></section>` : ''))}`,
+    };
+  },
+
+  async browse({ id, params, title }) {
+    const g = await A.generic(id, params);
+    return { html: pad(`<h1>${esc(g.title || title || '')}</h1>${g.sections.map((s) => shelf({ ...s, more: null }, { wrap: true })).join('') || note(t('empty'))}`), more: endless(g.sections[0]?.next, A.more, (c) => $('#page .grid')?.insertAdjacentHTML('beforeend', c.items.map(card).join(''))) };
+  },
+
+  settings,
+};
+
+async function collection(id, kind) {
+  if (id === 'LM' && !engine.loggedIn) return { html: loginNote(t('libraryLogin')) };
+  const c = kind === 'album' ? await A.album(id) : await A.playlist(id);
+  if (!c) return { html: note(t('empty')) };
+  noteSongs(c.tracks);
+  if (id === 'LM') { c.title = t('liked'); c.tracks.forEach((s) => (s.liked = true)); noteSongs(c.tracks); }
+  const own = kind === 'playlist' && library.playlists.find((p) => p.id === id && c.editable);
+  const col = id === 'LM' ? { main: { l: 0.45, c: 0.14, h: 28 } } : await Th.coverColors(sized(c.image, 200));
+  const by = c.artists.length ? c.artists.map((a) => `<a href="#" data-act="artist" data-id="${esc(a.id)}">${esc(a.name)}</a>`).join(', ') : esc(c.author);
+  const opts = { album: kind === 'playlist', cover: kind === 'playlist' };
+  const n = ref(c.tracks);
+  return {
+    data: { ...c, id, kind, own, songs: c.tracks, next: c.next },
+    html: `<header class="hero" style="${Th.headerStyle(col)}">${id === 'LM' ? `<span class="cv big heart">${icon('heart-fill', 72)}</span>` : cover(c.image, 188, 'big')}<div class="info">${c.subtitle.length ? `<p class="kind">${esc(c.subtitle.join(' · '))}</p>` : ''}<h1>${esc(c.title)}</h1><p>${[by, ...c.info.map(esc)].filter(Boolean).join(' · ')}</p>
+      <div class="acts">${c.tracks.length ? big('all-play', t('play'), 'play-fill', 'solid') + big('all-shuffle', t('shuffle'), 'shuffle', 'soft') : ''}${kind === 'album' && c.listId ? big('save-album', c.saved ? t('savedAlbum') : t('saveAlbum'), c.saved ? 'check' : 'plus', 'soft') : ''}${own ? btn('rename', t('rename'), 'pencil', 18, 'soft') + btn('delete-playlist', t('remove'), 'trash-2', 18, 'soft') : ''}</div></div></header>
+      <div class="rows body${opts.cover ? '' : ' plain'}" data-list="${n}">${c.tracks.map((s, i) => row(s, i, opts)).join('') || note(t('empty'))}</div>${c.related.length ? pad(c.related.map((s) => shelf(s)).join('')) : ''}`,
+    more: endless(c.next, A.more, (m) => {
+      const songs = m.items.filter((s) => s.kind === 'song');
+      const from = c.tracks.length;
+      c.tracks.push(...songs);
+      $('#page .rows.body').insertAdjacentHTML('beforeend', songs.map((s, i) => row(s, from + i, opts)).join(''));
+    }),
+  };
+}
+
+const toggle = (key, on, label) => `<button class="tog" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}" data-act="toggle" data-k="${key}"></button>`;
+const line = (label, sub, control) => `<div class="set"><div><b>${esc(label)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>${control}</div>`;
+const onOff = (key, label, sub) => line(t(label), sub ? t(sub) : '', toggle(key, S.get(key), t(label)));
+const select = (key, label, value, options) => `<select data-k="${key}" aria-label="${esc(label)}">${Object.entries(options).map(([v, n]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+const group = (title, body) => `<section class="shelf">${head(title)}<div>${body}</div></section>`;
+
+async function settings() {
+  const [autostart, version, found] = await Promise.all([invoke('get_autostart'), invoke('app_version'), invoke('spicetify_list').catch(() => [])]);
+  const themes = Th.getThemes();
+  const active = Th.activeTheme();
+  const accents = { song: t('accSong'), windows: t('accWin'), own: t('accOwn'), ...(active ? { theme: t('accTheme') } : {}) };
+  const swatch = (s) => ['main', 'sidebar', 'button', 'text'].map((k) => `<i style="background:${esc(s[k] ?? s.main ?? '#888888')}"></i>`).join('');
+  const themeCard = (name, title, colors) => `<div class="theme${(active?.name ?? '') === name ? ' on' : ''}"><button data-act="theme" data-v="${esc(name)}" aria-pressed="${(active?.name ?? '') === name}"><span class="sw">${colors}</span><b>${esc(title)}</b></button>${name ? btn('theme-delete', t('remove'), 'trash-2', 16) : ''}</div>`;
+  const fresh = found.filter((f) => !themes.some((x) => x.name === f.name));
+  return {
+    data: { found },
+    html: pad(`<h1>${t('settings')}</h1><div id="update">${U.panel()}</div><div class="cols"><div>
+      ${group(t('look'), line(t('language'), '', select('lang', t('language'), getLang(), LANGS))
+        + (active ? (active.schemes.length > 1 ? line(t('scheme'), active.name, select('scheme', t('scheme'), S.get('scheme') || active.schemes[0][0], Object.fromEntries(active.schemes.map(([n]) => [n, n])))) : '')
+          : line(t('mode'), '', select('mode', t('mode'), S.get('mode'), { dark: t('dark'), light: t('light'), system: t('system') })) + onOff('tint', 'tint', 'tintNote'))
+        + `<div class="set tall"><b>${t('accent')}</b><div class="seg" role="radiogroup" aria-label="${t('accent')}">${Object.entries(accents).map(([k, n]) => `<button role="radio" aria-checked="${S.get('accent') === k}" data-act="accent" data-v="${k}">${esc(n)}</button>`).join('')}</div>${S.get('accent') === 'own' ? `<label class="color"><input type="color" value="${esc(S.get('accentColor'))}" data-k="accentColor">${t('pickColor')}</label>` : ''}</div>`)}
+      ${group(t('playback'), onOff('autoplay', 'autoplay', 'autoplayNote') + line(t('openEngine'), t('openEngineNote'), big('engine', t('open'), '')))}</div><div>
+      ${group(t('account'), line(engine.loggedIn ? library.account?.name || t('signedIn') : t('notSigned'), '', engine.loggedIn ? big('logout', t('logout'), 'log-out') : big('login', t('login'), '', 'prim')))}
+      ${group(t('updates'), onOff('updCheck', 'updCheck', 'updCheckNote') + onOff('updAuto', 'updAuto') + line(t('version', version), '', big('upd-check', t('updNow'), '')))}
+      ${group('Windows', line(t('autostart'), '', toggle('autostart', autostart, t('autostart'))) + onOff('toTray', 'toTray', 'toTrayNote') + onOff('notify', 'notifySongs', 'notifyNote'))}</div></div>
+      <section class="shelf">${head(t('themes'))}<p class="bio">${t('themesNote')}</p><div class="themes">${themeCard('', t('standard'), '<i style="background:#12302c"></i><i style="background:#1b3b36"></i><i style="background:#ffb454"></i><i style="background:#eef6f2"></i>')}${themes.map((x) => themeCard(x.name, x.name, swatch(x.schemes[0][1]))).join('')}</div>
+      <div class="acts">${big('theme-import', t('importTheme'), 'download')}${big('themes-open', t('openFolder'), 'folder')}${big('themes-reload', t('reload'), 'repeat')}</div>
+      ${fresh.length ? `<h3>${t('fromSpicetify')}</h3><div class="pills">${fresh.map((f) => `<button class="pill" data-act="theme-found" data-v="${esc(f.name)}">${esc(f.name)}</button>`).join('')}</div>` : ''}</section>`),
+  };
+}

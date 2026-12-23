@@ -1,0 +1,40 @@
+{
+  "identifier": "main",
+  "description": "The RustY window",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "allow-engine-send",
+    "allow-engine-login",
+    "allow-engine-logout",
+    "allow-engine-show",
+    "allow-ui-ready",
+    "allow-set-mini",
+    "allow-set-close-to-tray",
+    "allow-set-tray-labels",
+    "allow-get-autostart",
+    "allow-set-autostart",
+    "allow-notify",
+    "allow-quit-app",
+    "allow-open-link",
+    "allow-windows-accent",
+    "allow-fetch-image",
+    "allow-themes-list",
+    "allow-theme-css",
+    "allow-theme-save",
+    "allow-theme-delete",
+    "allow-themes-open",
+    "allow-spicetify-list",
+    "allow-app-version",
+    "allow-update-check",
+    "allow-update-download",
+    "allow-update-install"
+  ]
+}
