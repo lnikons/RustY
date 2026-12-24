@@ -1,6 +1,6 @@
 [package]
 name = "rusty-music"
-version = "0.1.1"
+version = "0.1.2"
 description = "Desktop client for YouTube Music"
 edition = "2021"
 license = "MIT"

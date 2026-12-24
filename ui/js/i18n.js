@@ -68,6 +68,7 @@ const T = {
   addedLiked: ['Додано в «Уподобане»', 'Добавлено в «Любимое»', 'Added to Liked songs'],
   change: ['Змінити', 'Изменить', 'Change'],
   savedChanges: ['Плейлисти оновлено', 'Плейлисты обновлены', 'Playlists updated'],
+  alreadyIn: ['Уже є в «{0}»', 'Уже есть в «{0}»', 'Already in “{0}”'],
   addedTo: ['Додано в «{0}»', 'Добавлено в «{0}»', 'Added to “{0}”'],
   removed: ['Прибрано', 'Убрано', 'Removed'],
   queued: ['Додано в чергу', 'Добавлено в очередь', 'Added to queue'],

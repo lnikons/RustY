@@ -34,17 +34,20 @@ export async function saveMenu(song, anchor, at = {}) {
   const p = popup(`<label class="find">${icon('search', 16)}<input aria-label="${t('findPlaylist')}" placeholder="${t('findPlaylist')}"></label>
     <button class="mi" data-new>${icon('plus', 18)}${t('newPlaylist')}</button><div class="opts" role="group" aria-label="${t('addTo')}"></div>
     <div class="end" hidden><button class="big plain" data-cancel>${t('cancel')}</button><button class="big prim" data-done>${t('done')}</button></div>`, { anchor, ...at, cls: 'saver' });
+  // Until we know whether a playlist has the song, its row spins but can already be picked.
   const opt = (id, title, image) => {
     const v = now.get(id);
-    return `<button class="opt" role="checkbox" aria-checked="${!!v}" data-id="${esc(id)}"${v === undefined ? ' disabled' : ''}>${id === 'LM' ? `<span class="cv heart">${icon('heart-fill', 18)}</span>` : cover(image, 36)}<span>${esc(title)}</span>${icon(v ? 'circle-check-fill' : 'circle', 20, v ? 'yes' : 'no')}</button>`;
+    return `<button class="opt" role="checkbox" aria-checked="${!!v}" data-id="${esc(id)}"${v === undefined ? ' aria-busy="true"' : ''}>${id === 'LM' ? `<span class="cv heart">${icon('heart-fill', 18)}</span>` : cover(image, 36)}<span>${esc(title)}</span>${v === undefined ? '<i class="wait"></i>' : icon(v ? 'circle-check-fill' : 'circle', 20, v ? 'yes' : 'no')}</button>`;
   };
   const draw = () => {
     const box = $('.opts', p);
     const y = box.scrollTop;
+    const focused = box.contains(document.activeElement) && document.activeElement.dataset.id;
     const q = query.toLowerCase();
     const shown = [{ id: 'LM', title: t('liked') }, ...(list ?? [])].filter((o) => o.title.toLowerCase().includes(q));
     box.innerHTML = shown.map((o) => opt(o.id, o.title, o.image)).join('') + (list ? (shown.length ? '' : `<p>${t('noPlaylists')}</p>`) : '<div class="wait"></div>');
     box.scrollTop = y;
+    if (focused) $(`.opt[data-id="${CSS.escape(focused)}"]`, box)?.focus();
     $('.end', p).hidden = ![...now].some(([k, v]) => v !== was.get(k));
     p.place();
   };
@@ -55,7 +58,8 @@ export async function saveMenu(song, anchor, at = {}) {
     const o = e.target.closest('.opt');
     if (o) {
       const id = o.dataset.id;
-      now.set(id, !now.get(id));
+      if (now.get(id) && !was.has(id)) now.delete(id);
+      else now.set(id, !now.get(id));
       draw();
       $(`.opt[data-id="${CSS.escape(id)}"]`, p)?.focus();
     }
@@ -70,7 +74,11 @@ export async function saveMenu(song, anchor, at = {}) {
       toast(bad ? t('failedAction') : t('savedChanges'));
     }
   };
-  const learn = (o) => { if (!was.has(o.id) && o.has !== undefined) { was.set(o.id, o.has); now.set(o.id, o.has); } };
+  const learn = (o) => {
+    if (was.has(o.id) || o.has === undefined) return;
+    was.set(o.id, o.has);
+    if (!now.has(o.id)) now.set(o.id, o.has);
+  };
   try {
     list = await L.options(song.id, (o) => { learn(o); if (p.isConnected) draw(); });
     list.forEach(learn);
@@ -90,8 +98,8 @@ export async function createPlaylist(songs = []) {
 
 export async function dropOn(playlistId, title, song) {
   if (needLogin()) return;
-  await guard(L.setInPlaylist(playlistId, song.id, true));
-  toast(t('addedTo', title));
+  const { already } = await guard(L.setInPlaylist(playlistId, song.id, true));
+  toast(t(already ? 'alreadyIn' : 'addedTo', title));
 }
 
 const linkOf = (o) => 'https://music.youtube.com/' + (o.kind === 'song' ? `watch?v=${o.id}`

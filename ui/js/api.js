@@ -51,12 +51,18 @@ export const subscribe = (channel, on) => api(on ? 'subscription/subscribe' : 's
 export const addToOptions = async (videoId) => P.addTo(await api('playlist/get_add_to_playlist', { videoIds: [videoId], excludeWatchLater: true }));
 async function edit(playlistId, actions) {
   const r = await api('browse/edit_playlist', { playlistId, actions });
-  if (r.status && r.status !== 'STATUS_SUCCEEDED') throw new Error(r.status);
+  if (r.status && r.status !== 'STATUS_SUCCEEDED') throw Object.assign(new Error(r.status), { reply: r });
   return r;
 }
+/** The site refuses a song the playlist already has and offers to "add anyway" (`dedupeOption`): that is `already` here. */
 export async function addToPlaylist(playlistId, videoId) {
-  const r = await edit(playlistId, [{ action: 'ACTION_ADD_VIDEO', addedVideoId: videoId, dedupeOption: 'DEDUPE_OPTION_SKIP' }]);
-  return P.first(r, 'setVideoId') ?? '';
+  try {
+    const r = await edit(playlistId, [{ action: 'ACTION_ADD_VIDEO', addedVideoId: videoId }]);
+    return { setId: P.first(r, 'setVideoId') ?? '', already: false };
+  } catch (e) {
+    if (P.first(e.reply, 'dedupeOption')) return { setId: '', already: true };
+    throw e;
+  }
 }
 export const removeFromPlaylist = (playlistId, videoId, setVideoId) => edit(playlistId, [{ action: 'ACTION_REMOVE_VIDEO', removedVideoId: videoId, setVideoId }]);
 export const renamePlaylist = (playlistId, name) => edit(playlistId, [{ action: 'ACTION_SET_PLAYLIST_NAME', playlistName: name }]);

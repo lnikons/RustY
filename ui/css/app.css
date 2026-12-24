@@ -294,6 +294,7 @@ input[type=range]:disabled { cursor: default; }
 .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .saver .end .big { height: 38px; padding: 0 18px; border-radius: 10px; font-size: 13.5px; }
 .wait { height: 26px; width: 26px; margin: 18px auto; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--acc-t); animation: spin .8s linear infinite; }
+.opt .wait { flex: none; width: 18px; height: 18px; margin: 0 1px; border-width: 2px; }
 @keyframes spin { to { transform: rotate(1turn); } }
 
 dialog { width: 420px; border: 1px solid var(--line); border-radius: 18px; padding: 24px; background: var(--panel); color: var(--t); }

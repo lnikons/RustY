@@ -7,6 +7,8 @@ const changed = () => library.dispatchEvent(new Event('change'));
 
 /** playlist id → Map(video id → id of that entry). Filled when first needed. */
 const contents = new Map();
+/** playlist id → { job, edits } while its songs are being read. */
+const loading = new Map();
 
 export const isSaved = (id) => library.liked.has(id) || [...contents.values()].some((m) => m.has(id));
 
@@ -20,6 +22,7 @@ export async function loadLibrary() {
   library.liked.clear();
   library.playlists = [];
   contents.clear();
+  loading.clear();
   library.loaded = false;
   if (!engine.loggedIn) return changed();
   await refreshPlaylists();
@@ -45,12 +48,28 @@ export async function setLiked(id, on) {
   try { await A.rate(id, on); } catch (e) { undo(); throw e; }
 }
 
+/** A long playlist takes a while to read, so everyone who asks meanwhile shares one reading. */
 async function entries(playlist) {
-  if (!contents.has(playlist)) {
-    const songs = await A.wholePlaylist(playlist);
-    contents.set(playlist, new Map(songs.map((s) => [s.id, s.setId ?? ''])));
+  if (contents.has(playlist)) return contents.get(playlist);
+  if (!loading.has(playlist)) {
+    const l = { edits: new Map() };
+    loading.set(playlist, l);
+    l.job = A.wholePlaylist(playlist).then((songs) => {
+      const m = new Map(songs.map((s) => [s.id, s.setId ?? '']));
+      for (const [id, setId] of l.edits) setId === null ? m.delete(id) : m.set(id, setId || m.get(id) || '');
+      // After signing out or in, an old answer is no longer ours to keep.
+      if (loading.get(playlist) === l) contents.set(playlist, m);
+      return m;
+    }).finally(() => { if (loading.get(playlist) === l) loading.delete(playlist); });
   }
-  return contents.get(playlist);
+  return loading.get(playlist).job;
+}
+/** Remembers a change made here; `setId` is null for a removed song. */
+function note(playlist, videoId, setId) {
+  loading.get(playlist)?.edits.set(videoId, setId);
+  const m = contents.get(playlist);
+  if (setId === null) m?.delete(videoId);
+  else m?.set(videoId, setId || m.get(videoId) || '');
 }
 
 /** Playlists for the menu. `has` may arrive later through `onKnown` when the site doesn't tell it. */
@@ -67,11 +86,17 @@ export async function options(videoId, onKnown) {
   return list;
 }
 
+/** Tells whether the song was `already` in the playlist. */
 export async function setInPlaylist(playlist, videoId, on) {
-  if (playlist === 'LM') return setLiked(videoId, on);
+  let already = false;
+  if (playlist === 'LM') {
+    await setLiked(videoId, on);
+    return { already };
+  }
   if (on) {
-    const setId = await A.addToPlaylist(playlist, videoId);
-    contents.get(playlist)?.set(videoId, setId);
+    const r = await A.addToPlaylist(playlist, videoId);
+    already = r.already;
+    note(playlist, videoId, r.setId);
   } else {
     let setId = contents.get(playlist)?.get(videoId);
     if (!setId) {
@@ -79,7 +104,8 @@ export async function setInPlaylist(playlist, videoId, on) {
       setId = (await entries(playlist)).get(videoId);
     }
     if (setId) await A.removeFromPlaylist(playlist, videoId, setId);
-    contents.get(playlist)?.delete(videoId);
+    note(playlist, videoId, null);
   }
   changed();
+  return { already };
 }
