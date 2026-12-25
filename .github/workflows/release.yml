@@ -1,4 +1,5 @@
 # Pushing a tag like v0.2.0 builds, signs and publishes the installer with latest.json for the updater.
+# The Android APK is signed on the owner's computer and added to the same release by hand.
 # This job holds the signing key, so everything in it is pinned to an exact version and nothing comes from a cache.
 name: Release
 on:
@@ -34,9 +35,11 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: RustY ${{ github.ref_name }}
           releaseBody: |
-            Завантажте `RustY_*_x64-setup.exe` нижче. Встановлена програма оновиться сама.
+            Windows: завантажте `RustY_*_x64-setup.exe` нижче. Встановлена програма оновиться сама.
+            Android 12+: завантажте `RustY_*_android.apk`.
 
-            Download `RustY_*_x64-setup.exe` below. An installed app updates itself.
+            Windows: download `RustY_*_x64-setup.exe` below. An installed app updates itself.
+            Android 12+: download `RustY_*_android.apk`.
           releaseDraft: false
           prerelease: false
       - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2

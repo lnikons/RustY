@@ -19,9 +19,11 @@
 ## Встановлення
 
 Завантажте `RustY_x.y.z_x64-setup.exe` з [останнього релізу](https://github.com/lnikons/RustY/releases/latest). Права адміністратора не потрібні. Завантажуйте RustY лише звідси.
-Інсталятор не має платного сертифіката, тому Windows може показати попередження: **Докладніше → Виконати в будь-якому разі**.
+**Windows.** Інсталятор не має платного сертифіката, тому Windows може показати попередження: **Докладніше → Виконати в будь-якому разі**.
 
 ## Android
+
+Завантажте `RustY_x.y.z_android.apk` з [останнього релізу](https://github.com/lnikons/RustY/releases/latest), відкрийте на телефоні й дозвольте встановлення з цього джерела. Про нові версії застосунок повідомить сам.
 
 Окремий застосунок для телефона (Android 12+), а не зменшене вікно: нижні вкладки, жести, керування в сповіщенні, на екрані блокування й з навушників, чотири віджети для головного екрана. Збірка: [`android`](android/README.md).
 
@@ -60,7 +62,7 @@ npx @tauri-apps/cli@2 build --no-bundle
 
 <h2 id="english">English</h2>
 
-A lightweight YouTube Music client for Windows, built with Rust and Tauri. Spotify-style "save to playlists" menu with check marks, synced lyrics, mini player, media keys, accent color from the song, from Windows or your own, [custom themes](docs/themes.md) with Spicetify-compatible `color.ini`, three languages (Ukrainian, Russian, English) and signed automatic updates.
+A lightweight YouTube Music client for Windows, built with Rust and Tauri. Spotify-style "save to playlists" menu with check marks, synced lyrics, mini player, media keys, accent color from the song, from Windows or your own, [custom themes](docs/themes.md) with Spicetify-compatible `color.ini`, three languages (Ukrainian, Russian, English) and signed automatic updates. There is also an [Android app](android/README.md) (Android 12+) with background playback and four home screen widgets.
 
 RustY keeps the official music.youtube.com page in a hidden window: it plays the music and makes the requests with your own session, so the app never receives your password. The session stays on your computer in the WebView2 profile. To sign requests, RustY's script inside the YouTube Music page reads one of its cookies (`SAPISID`), just like the site itself does, and sends it nowhere else. Sign out before uninstalling, or tick "delete app data". Ads and non-Premium limits stay as they are on the site. There is no official API, so changes on the site may break things for a while.
 

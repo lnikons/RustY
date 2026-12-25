@@ -14,7 +14,7 @@ cd android
 
 Релізний APK підписується, якщо є `%USERPROFILE%\.rusty-android\key.properties` (або шлях у `RUSTY_ANDROID_KEY`) з полями `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. Ключ не зберігається в репозиторії. Без нього оновлення не встановиться поверх старої версії.
 
-Версія спільна з Windows: `src-tauri/tauri.conf.json`. Застосунок шукає оновлення в останньому релізі за назвою `RustY_x.y.z_android.apk`, тому APK треба додавати **в той самий реліз**, що й файли для Windows: окремий реліз лише з APK зламав би оновлення на комп'ютерах.
+Версія спільна з Windows: `src-tauri/tauri.conf.json`. Застосунок шукає оновлення в останньому релізі за назвою `RustY_x.y.z_android.apk`, тому APK треба додавати **в той самий реліз**, що й файли для Windows: окремий реліз лише з APK зламав би оновлення на комп'ютерах. GitHub Actions публікує файли для Windows, а підписаний APK додається вручну: `gh release upload vX.Y.Z RustY_X.Y.Z_android.apk`.
 
 ## Чим відрізняється від Windows
 
