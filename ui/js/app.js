@@ -205,7 +205,7 @@ function drawNow() {
   const el = $('#now');
   el.hidden = false;
   el.innerHTML = `<header data-tauri-drag-region><button class="link" data-act="now-close">${icon('chevron-down', 22)}${t('collapse')}</button><div class="gap" data-tauri-drag-region></div>${winButtons()}</header>
-    <div class="nb"><div class="nl"><img class="art" src="${esc(sized(s.image, 900))}" alt=""><div class="nt"><div class="tt"><h1>${esc(s.title)}</h1><span class="su">${artists(s)}${s.album ? ` · <a href="#" data-act="album" data-id="${esc(s.album.id)}">${esc(s.album.name)}</a>` : ''}</span></div>${saveBtn(s)}${btn('menu-now', t('more'), 'ellipsis', 22)}</div><span class="adn"${player.ad ? '' : ' hidden'}>${t('ad')}</span>${timeline()}${controls()}</div>
+    <div class="nb"><div class="nl"><img class="art" src="${esc(sized(s.image, 900))}" alt=""><div class="nt"><div class="tt"><h1>${esc(s.title)}</h1><span class="su">${artists(s)}${s.album?.name ? ` · <a href="#" data-act="album" data-id="${esc(s.album.id)}">${esc(s.album.name)}</a>` : ''}</span></div>${saveBtn(s)}${btn('menu-now', t('more'), 'ellipsis', 22)}</div><span class="adn"${player.ad ? '' : ' hidden'}>${t('ad')}</span>${timeline()}${controls()}</div>
     <div class="nr"><div class="tabs" role="tablist">${['lyrics', 'queue'].map((k) => `<button role="tab" aria-selected="${nowTab === k}" data-act="now-tab" data-v="${k}">${t(k)}</button>`).join('')}</div><div id="nowbody"></div></div></div>`;
   nowTab === 'queue' ? drawQueue() : drawLyrics();
   tick();

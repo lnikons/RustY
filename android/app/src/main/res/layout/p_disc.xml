@@ -1,0 +1,10 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent">
+    <FrameLayout android:id="@+id/disc" android:layout_width="150dp" android:layout_height="150dp" android:layout_gravity="center">
+        <ImageView android:id="@+id/big" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@string/open" android:scaleType="fitCenter" android:src="@drawable/p_disc" />
+        <ImageView android:id="@+id/like" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="bottom|start" android:background="@drawable/w_round" android:backgroundTint="@color/my_tile" android:contentDescription="@string/like" android:foreground="@drawable/w_press" android:padding="13dp" android:src="@drawable/ic_heart" android:tint="@color/my_text" />
+        <FrameLayout android:id="@+id/playbox" android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="bottom|end">
+            <ImageView android:id="@+id/play" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_round" android:backgroundTint="@color/my_acc" android:contentDescription="@string/play" android:foreground="@drawable/w_press" android:padding="16dp" android:src="@drawable/ic_play" android:tint="@color/my_on" />
+            <ProgressBar android:id="@+id/wait" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_round" android:backgroundTint="@color/my_acc" android:indeterminateTint="@color/my_on" android:padding="14dp" android:visibility="gone" />
+        </FrameLayout>
+    </FrameLayout>
+</FrameLayout>

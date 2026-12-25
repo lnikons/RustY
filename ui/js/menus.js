@@ -52,7 +52,8 @@ export async function saveMenu(song, anchor, at = {}) {
     p.place();
   };
   draw();
-  $('input', p).focus();
+  // On a touch screen the keyboard would cover the list.
+  if (matchMedia('(any-hover: hover)').matches) $('input', p).focus();
   $('input', p).oninput = (e) => { query = e.target.value; draw(); };
   p.onclick = async (e) => {
     const o = e.target.closest('.opt');
@@ -71,7 +72,9 @@ export async function saveMenu(song, anchor, at = {}) {
       const results = await Promise.allSettled(changes.map(([id, on]) => L.setInPlaylist(id, song.id, on)));
       const bad = results.find((r) => r.status === 'rejected');
       if (bad) console.error(bad.reason);
-      toast(bad ? t('failedAction') : t('savedChanges'));
+      // The site knew better than a list that was still loading.
+      const twice = changes.find((_, i) => results[i].value?.already);
+      toast(bad ? t('failedAction') : twice ? t('alreadyIn', list?.find((p) => p.id === twice[0])?.title ?? '') : t('savedChanges'));
     }
   };
   const learn = (o) => {
@@ -102,7 +105,7 @@ export async function dropOn(playlistId, title, song) {
   toast(t(already ? 'alreadyIn' : 'addedTo', title));
 }
 
-const linkOf = (o) => 'https://music.youtube.com/' + (o.kind === 'song' ? `watch?v=${o.id}`
+export const linkOf = (o) => 'https://music.youtube.com/' + (o.kind === 'song' ? `watch?v=${o.id}`
   : o.target.type === 'artist' ? `channel/${o.target.id}` : o.target.type === 'album' ? `browse/${o.target.id}` : `playlist?list=${o.target.id}`);
 const copy = (o) => navigator.clipboard.writeText(linkOf(o)).then(() => toast(t('linkCopied')));
 

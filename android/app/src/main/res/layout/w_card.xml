@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_bg" android:backgroundTint="@color/ru_bg" android:clipToOutline="true" android:gravity="center_vertical" android:orientation="vertical" android:padding="12dp">
+    <FrameLayout android:id="@+id/bigbox" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginBottom="10dp" android:layout_weight="1" android:background="@drawable/w_art" android:backgroundTint="@color/ru_tile" android:clipToOutline="true" android:contentDescription="@string/open" android:visibility="gone">
+        <ImageView android:id="@+id/bignone" android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="center" android:src="@drawable/ic_music" />
+        <ImageView android:id="@+id/big" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" />
+    </FrameLayout>
+    <include layout="@layout/w_line" />
+    <LinearLayout android:id="@+id/tiles1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal" android:visibility="gone" />
+    <LinearLayout android:id="@+id/tiles2" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:visibility="gone" />
+    <TextView android:id="@+id/hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/w_art" android:backgroundTint="@color/ru_tile" android:ellipsize="end" android:gravity="center" android:maxLines="3" android:padding="12dp" android:textColor="@color/ru_text" android:textSize="13sp" android:visibility="gone" />
+</LinearLayout>

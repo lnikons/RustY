@@ -201,6 +201,7 @@ engine.addEventListener('state', (e) => {
   const was = [player.playing, player.loading, player.ad, player.duration].join();
   player.ad = s.ad;
   player.playing = s.state === 1 || s.state === 3 || (s.state === -1 && player.loading);
+  if (s.ad) player.playing = !d.paused;
   player.loading = s.state === 3 || (s.state === -1 && player.loading);
   if (s.state === 1) failures = 0;
   if (!s.ad && s.state > 0) {

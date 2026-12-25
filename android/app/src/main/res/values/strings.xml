@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name" translatable="false">RustY</string>
+    <string name="channel">Playback</string>
+    <string name="close">Close</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="prev">Previous</string>
+    <string name="next">Next</string>
+    <string name="like">Add to Liked songs</string>
+    <string name="unlike">Remove from Liked songs</string>
+    <string name="open">Open RustY</string>
+    <string name="ad">YouTube Music ad</string>
+    <string name="nothing">Nothing is playing</string>
+    <string name="nothing_hint">Tap to choose music</string>
+    <string name="starting">Starting…</string>
+    <string name="attention">Open RustY</string>
+    <string name="login_hint">Sign in to see your playlists here</string>
+    <string name="recent_hint">Songs, albums and playlists you played will be here</string>
+    <string name="shelf_hint">Open RustY to load your playlists</string>
+    <string name="w_row">Slim player</string>
+    <string name="w_row_about">Cover, title and buttons in one line, colored like the cover</string>
+    <string name="w_shelf">Player and playlists</string>
+    <string name="w_shelf_about">Player on top, your playlists below</string>
+    <string name="w_recent">Now and recent</string>
+    <string name="w_recent_about">What plays now and what you played recently, in your phone’s colors</string>
+    <string name="w_disc">Record</string>
+    <string name="w_disc_about">A round cover with play and like</string>
+    <string name="sample_title">Song title</string>
+    <string name="sample_artist">Artist</string>
+</resources>

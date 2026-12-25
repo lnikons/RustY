@@ -1,0 +1,11 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp" android:minHeight="110dp"
+    android:targetCellWidth="2" android:targetCellHeight="2"
+    android:minResizeWidth="100dp" android:minResizeHeight="100dp"
+    android:maxResizeWidth="420dp" android:maxResizeHeight="420dp"
+    android:resizeMode="horizontal|vertical"
+    android:description="@string/w_disc_about"
+    android:initialLayout="@layout/w_wait"
+    android:previewLayout="@layout/p_disc"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

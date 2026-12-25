@@ -44,6 +44,7 @@
     }
     send('state', {
       id: wanted, ad,
+      paused: ad && $('#movie_player').classList.contains('paused-mode'), // the player's own state says nothing during an ad
       state: player.getPlayerState(),
       time: player.getCurrentTime() || 0,
       duration: player.getDuration() || 0,

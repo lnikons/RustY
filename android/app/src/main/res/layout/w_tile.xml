@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/tile" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:foreground="@drawable/w_press_tile" android:gravity="center_horizontal" android:orientation="vertical">
+    <ImageView android:id="@+id/pic" android:layout_width="56dp" android:layout_height="56dp" android:background="@drawable/w_art" android:backgroundTint="@color/ru_tile" android:clipToOutline="true" android:scaleType="centerCrop" />
+    <TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="2dp" android:layout_marginTop="4dp" android:ellipsize="end" android:gravity="center" android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/ru_text2" android:textSize="11sp" />
+</LinearLayout>

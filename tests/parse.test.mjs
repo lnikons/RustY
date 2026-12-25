@@ -53,3 +53,19 @@ test('every text exists in Ukrainian, Russian and English', () => {
     assert.ok(v.every(Boolean) && holes.every((h) => h === holes[0]), k);
   }
 });
+
+test('songs in the phone layout: artists and albums without links', () => {
+  const col = (...t) => ({ musicResponsiveListItemFlexColumnRenderer: { text: { runs: t.map((text) => ({ text })) } } });
+  const song = (cols, ids = []) => P.row({ playlistItemData: { videoId: 'v' }, flexColumns: [col('Title'), ...cols],
+    menu: { items: ids.map((browseId) => ({ navigationEndpoint: { browseEndpoint: { browseId } } })) } });
+  const names = (...cols) => song(cols).artists.map((a) => a.name).join('|');
+  for (const n of ['134 млн відтворень', '884 тис. відтворень', '1,2 млрд прослушиваний', '4.9M views', '134M plays', '950 переглядів'])
+    assert.equal(names(col('30 Seconds to Mars', ' • ', n), col('Album')), '30 Seconds to Mars', n);
+  assert.equal(names(col('Пісня', ' • ', 'Daft Punk', ', ', 'Pharrell Williams', ' і ', 'Nile Rodgers'), col('1,9 млрд відтворень')), 'Daft Punk|Pharrell Williams|Nile Rodgers');
+  assert.equal(names(col('Відео', ' • ', 'Daft Punk', ' • ', '630 млн переглядів')), 'Daft Punk');
+  assert.equal(names(col('Daft Punk'), col('3:48')), 'Daft Punk');
+  assert.equal(names(col('Пісня', ' • ', '5:38'), col('1,2 млрд відтворень')), '');
+  assert.equal(names(col('Song')), 'Song'); // an artist can be called that
+  const s = song([col('Daft Punk'), col('3:48')], ['MPREb_1', 'UC1', 'MPTC1']);
+  assert.deepEqual([s.artists, s.album.id, s.duration], [[{ id: 'UC1', name: 'Daft Punk' }], 'MPREb_1', 228]);
+});

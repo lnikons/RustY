@@ -1,0 +1,29 @@
+<resources>
+    <string name="channel">Відтворення</string>
+    <string name="close">Закрити</string>
+    <string name="play">Слухати</string>
+    <string name="pause">Пауза</string>
+    <string name="prev">Попередня</string>
+    <string name="next">Наступна</string>
+    <string name="like">Додати в «Уподобане»</string>
+    <string name="unlike">Прибрати з «Уподобаного»</string>
+    <string name="open">Відкрити RustY</string>
+    <string name="ad">Реклама YouTube Music</string>
+    <string name="nothing">Нічого не грає</string>
+    <string name="nothing_hint">Торкніться, щоб вибрати музику</string>
+    <string name="starting">Вмикаю…</string>
+    <string name="attention">Відкрийте RustY</string>
+    <string name="login_hint">Увійдіть, щоб тут були ваші плейлисти</string>
+    <string name="recent_hint">Тут будуть пісні, альбоми й плейлисти, які ви слухали</string>
+    <string name="shelf_hint">Відкрийте RustY, щоб завантажити плейлисти</string>
+    <string name="w_row">Вузький плеєр</string>
+    <string name="w_row_about">Обкладинка, назва й кнопки в один рядок, у кольорі обкладинки</string>
+    <string name="w_shelf">Плеєр і плейлисти</string>
+    <string name="w_shelf_about">Угорі плеєр, унизу ваші плейлисти</string>
+    <string name="w_recent">Зараз і нещодавнє</string>
+    <string name="w_recent_about">Що грає і що ви слухали нещодавно, у кольорах телефона</string>
+    <string name="w_disc">Платівка</string>
+    <string name="w_disc_about">Кругла обкладинка з паузою та вподобанням</string>
+    <string name="sample_title">Назва пісні</string>
+    <string name="sample_artist">Виконавець</string>
+</resources>

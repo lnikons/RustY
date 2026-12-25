@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/icon.svg" width="96" alt=""></p>
 <h1 align="center">RustY</h1>
-<p align="center">Легкий клієнт YouTube Music для Windows на Rust і Tauri · <a href="#english">English</a></p>
+<p align="center">Легкий клієнт YouTube Music для Windows (Rust і Tauri) та Android · <a href="#english">English</a></p>
 
 ![Налаштування RustY](docs/settings.jpg)
 
@@ -20,6 +20,10 @@
 
 Завантажте `RustY_x.y.z_x64-setup.exe` з [останнього релізу](https://github.com/lnikons/RustY/releases/latest). Права адміністратора не потрібні. Завантажуйте RustY лише звідси.
 Інсталятор не має платного сертифіката, тому Windows може показати попередження: **Докладніше → Виконати в будь-якому разі**.
+
+## Android
+
+Окремий застосунок для телефона (Android 12+), а не зменшене вікно: нижні вкладки, жести, керування в сповіщенні, на екрані блокування й з навушників, чотири віджети для головного екрана. Збірка: [`android`](android/README.md).
 
 ## Як це працює
 
@@ -49,6 +53,7 @@ npx @tauri-apps/cli@2 build --no-bundle
 | --- | --- |
 | `src-tauri/src` | Вікна, трей, теми, оновлення; `engine.js` керує сторінкою YouTube Music |
 | `ui` | Інтерфейс: звичайні HTML, CSS і JavaScript без збирання |
+| `android` | Застосунок для телефона: Kotlin і власний інтерфейс, спільна логіка з `ui/js` |
 | `tests` | Тести розбору даних, кольорів і перекладів |
 
 ---

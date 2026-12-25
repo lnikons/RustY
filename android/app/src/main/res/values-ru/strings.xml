@@ -1,0 +1,29 @@
+<resources>
+    <string name="channel">Воспроизведение</string>
+    <string name="close">Закрыть</string>
+    <string name="play">Слушать</string>
+    <string name="pause">Пауза</string>
+    <string name="prev">Предыдущая</string>
+    <string name="next">Следующая</string>
+    <string name="like">Добавить в «Любимое»</string>
+    <string name="unlike">Убрать из «Любимого»</string>
+    <string name="open">Открыть RustY</string>
+    <string name="ad">Реклама YouTube Music</string>
+    <string name="nothing">Ничего не играет</string>
+    <string name="nothing_hint">Коснитесь, чтобы выбрать музыку</string>
+    <string name="starting">Включаю…</string>
+    <string name="attention">Откройте RustY</string>
+    <string name="login_hint">Войдите, чтобы здесь были ваши плейлисты</string>
+    <string name="recent_hint">Здесь будут песни, альбомы и плейлисты, которые вы слушали</string>
+    <string name="shelf_hint">Откройте RustY, чтобы загрузить плейлисты</string>
+    <string name="w_row">Узкий плеер</string>
+    <string name="w_row_about">Обложка, название и кнопки в одну строку, в цвете обложки</string>
+    <string name="w_shelf">Плеер и плейлисты</string>
+    <string name="w_shelf_about">Сверху плеер, снизу ваши плейлисты</string>
+    <string name="w_recent">Сейчас и недавнее</string>
+    <string name="w_recent_about">Что играет и что вы недавно слушали, в цветах телефона</string>
+    <string name="w_disc">Пластинка</string>
+    <string name="w_disc_about">Круглая обложка с паузой и лайком</string>
+    <string name="sample_title">Название песни</string>
+    <string name="sample_artist">Исполнитель</string>
+</resources>

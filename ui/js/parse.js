@@ -14,6 +14,8 @@ export const text = (t) => t?.runs?.map((r) => r.text).join('') ?? t?.simpleText
 
 const pageId = (ep) => ep?.browseEndpoint?.browseId ?? '';
 const isTime = (s) => /^\d{1,2}(:\d{2}){1,2}$/.test(s.trim());
+const isCount = (s) => /^\d[\d\s.,]*(тис|тыс|млн|млрд|[KMB]\b|відтвор|перегл|прослух|воспр|просмотр|прослуш|plays?\b|views?\b)/iu.test(s);
+const isKind = (s) => /^(Пісня|Відео|Епізод|Песня|Трек|Композиция|Видео|Эпизод|Выпуск|Song|Video|Episode)$/i.test(s);
 export const seconds = (s) => s.split(':').reduce((a, b) => a * 60 + Number(b), 0);
 
 export function thumb(o) {
@@ -29,6 +31,16 @@ export function sized(url, px) {
 function people(runs = []) {
   const linked = runs.filter((r) => /^(UC|MPLAUC)/.test(pageId(r.navigationEndpoint)));
   return linked.map((r) => ({ id: pageId(r.navigationEndpoint).replace(/^MPLA/, ''), name: r.text }));
+}
+/** Artists named without links: "Song • Artist, Artist", "Artist • 134M plays" or just "Artist". */
+function named(runs = []) {
+  const groups = [[]];
+  for (const r of runs) r.text.trim() === '•' ? groups.push([]) : groups.at(-1).push(r.text);
+  const all = groups.filter((g) => g.join('').trim());
+  let left = all.filter((g) => !isTime(g.join('')));
+  if (all.length > 1 && isKind(left[0]?.join('').trim() ?? '')) left = left.slice(1);
+  const names = left.find((g) => !isCount(g.join('').trim())) ?? [];
+  return names.map((x) => x.trim()).filter((x) => x && !/^(,|&|і|й|та|и|and)$/.test(x));
 }
 const parts = (runs = []) => runs.map((r) => r.text).join('').split(' • ').map((s) => s.trim()).filter(Boolean);
 
@@ -63,16 +75,17 @@ export function row(r) {
   const album = rest.find((c) => pageId(c.navigationEndpoint).startsWith('MPRE'));
   const fixed = r.fixedColumns?.map((c) => text(c.musicResponsiveListItemFixedColumnRenderer?.text)).find(isTime);
   const time = fixed ?? cols.slice(1).flatMap((c) => parts(c?.runs)).find(isTime) ?? '';
+  // On phones the site names artists and albums without links and keeps the links in the song's menu.
+  const links = all(r.menu, 'browseEndpoint').map((b) => b.browseId ?? '');
   let artists = people(rest);
   if (!artists.length) {
-    // Uploads and some search rows name the artist without a link: take the first real words.
-    const words = parts(cols[1]?.runs).filter((s) => !isTime(s));
-    const name = words.length > 1 && cols.length > 2 ? words[1] : cols.length > 2 && words.length === 1 && !time ? words[0] : '';
-    if (name) artists = [{ id: '', name }];
+    artists = named(cols[1]?.runs).map((name) => ({ id: '', name }));
+    if (artists.length) artists[0].id = links.find((id) => /^(UC|MPLAUC)/.test(id))?.replace(/^MPLA/, '') ?? '';
   }
+  const albumId = album ? pageId(album.navigationEndpoint) : links.find((id) => id.startsWith('MPRE'));
   return {
     kind: 'song', id: videoId, title, artists, image, time, duration: time ? seconds(time) : 0,
-    album: album ? { id: pageId(album.navigationEndpoint), name: album.text } : null,
+    album: albumId ? { id: albumId, name: album?.text ?? '' } : null,
     setId: r.playlistItemData?.playlistSetVideoId ?? first(r.menu, 'setVideoId'),
     liked: first(r, 'likeStatus') === 'LIKE' ? true : undefined,
     explicit: !!r.badges, unavailable: r.musicItemRendererDisplayPolicy?.includes('GREY_OUT') || undefined,

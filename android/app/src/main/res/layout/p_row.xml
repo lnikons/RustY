@@ -1,0 +1,1 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_bg" android:backgroundTint="@color/ru_bg" android:gravity="center_vertical" android:orientation="vertical" android:padding="12dp"><include layout="@layout/w_line" /></LinearLayout>

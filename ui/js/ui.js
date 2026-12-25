@@ -14,13 +14,13 @@ export const time = (s) => {
 };
 export const icon = (n, size = 20, cls = '') => `<i class="ic ${cls}" style="--s:${size}px;mask-image:url(icons/${n}.svg)"></i>`;
 
-// Objects behind the markup: data-i="12" → the song or card it shows.
+// Objects behind the markup: data-i="12" → the song or card it shows, data-list="13" → the songs of a list.
 const things = new Map();
 let nextThing = 1;
 export const ref = (o) => { things.set(nextThing, o); return nextThing++; };
 export const thing = (el) => things.get(Number(el?.closest?.('[data-i]')?.dataset.i));
 export function forget() {
-  const used = new Set($$('[data-i]').map((e) => Number(e.dataset.i)));
+  const used = new Set($$('[data-i], [data-list]').flatMap((e) => [Number(e.dataset.i), Number(e.dataset.list)]));
   for (const k of things.keys()) if (!used.has(k)) things.delete(k);
 }
 
@@ -63,7 +63,7 @@ export const row = (s, i, { album = false, cover: withCover = true } = {}) => `<
 /** Compact song for home, search and the queue. */
 export const quick = (s, i, extra = '') => `<div class="quick${playingCls(s)}" tabindex="0" data-i="${ref(s)}" data-n="${i}" data-song-row="${esc(s.id)}" draggable="true">
   <button class="qc" data-act="row-play" aria-label="${esc(t('play') + ': ' + s.title)}">${cover(s.image, 46)}${icon('play-fill', 20, 'p')}${icon('volume-2', 20, 'v')}</button>
-  <div class="tt"><span class="ti">${esc(s.title)}</span><span class="su">${artists(s)}${s.album && !extra ? ` · ${esc(s.album.name)}` : ''}</span></div>${extra || saveBtn(s) + (s.time ? `<span class="du">${esc(s.time)}</span>` : '')}${btn('menu', t('more'), 'ellipsis', 18, 'dots')}</div>`;
+  <div class="tt"><span class="ti">${esc(s.title)}</span><span class="su">${artists(s)}${s.album?.name && !extra ? ` · ${esc(s.album.name)}` : ''}</span></div>${extra || saveBtn(s) + (s.time ? `<span class="du">${esc(s.time)}</span>` : '')}${btn('menu', t('more'), 'ellipsis', 18, 'dots')}</div>`;
 
 export const card = (c) => {
   const song = c.kind === 'song';

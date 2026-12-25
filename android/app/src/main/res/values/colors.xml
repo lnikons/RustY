@@ -1,0 +1,18 @@
+<resources>
+    <color name="icon_bg">#12302C</color>
+    <color name="splash">#0B1C1A</color>
+    <!-- Widgets in the phone's own colors (Material You) -->
+    <color name="my_bg">@android:color/system_accent2_50</color>
+    <color name="my_tile">@android:color/system_accent2_100</color>
+    <color name="my_text">@android:color/system_neutral1_900</color>
+    <color name="my_text2">@android:color/system_neutral2_700</color>
+    <color name="my_acc">@android:color/system_accent1_600</color>
+    <color name="my_on">@android:color/system_accent1_0</color>
+    <!-- Widgets in RustY's colors -->
+    <color name="ru_bg">#F4F8F6</color>
+    <color name="ru_tile">#DFE8E4</color>
+    <color name="ru_text">#10201D</color>
+    <color name="ru_text2">#48605A</color>
+    <color name="ru_acc">#12302C</color>
+    <color name="ru_on">#FFFFFF</color>
+</resources>

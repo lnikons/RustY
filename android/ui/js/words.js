@@ -1,0 +1,33 @@
+// Texts that differ on the phone. Same order as in i18n.js: [Ukrainian, Russian, English].
+import { _all } from './i18n.js';
+
+Object.assign(_all, {
+  system: ['Як у телефоні', 'Как в телефоне', 'Same as the phone'],
+  accWin: ['Із телефона', 'Из телефона', 'From the phone'],
+  tint: ['Фон під колір обкладинки', 'Фон под цвет обложки', 'Tint the background from the cover'],
+  themeRemoveAsk: ['Видалити тему «{0}» з телефона?', 'Удалить тему «{0}» с телефона?', 'Delete the theme “{0}” from the phone?'],
+  updReady: ['Завантажено, лишилося встановити', 'Скачано, осталось установить', 'Downloaded, install to finish'],
+  updRestart: ['Встановити', 'Установить', 'Install'],
+  nowPlaying: ['Зараз грає', 'Сейчас играет', 'Now playing'],
+  skip: ['Пропустити', 'Пропустить', 'Skip'],
+  skipAd: ['Пропустити на YouTube', 'Пропустить на YouTube', 'Skip on YouTube'],
+  share: ['Поділитися', 'Поделиться', 'Share'],
+  clear: ['Очистити', 'Очистить', 'Clear'],
+  recentSearch: ['Нещодавні запити', 'Недавние запросы', 'Recent searches'],
+  drag: ['Перетягнути', 'Перетащить', 'Drag to move'],
+  widgets: ['Віджети', 'Виджеты', 'Widgets'],
+  widgetsNote: ['Торкніться, щоб додати на головний екран. Розмір змінюється там довгим натисканням.', 'Коснитесь, чтобы добавить на главный экран. Размер меняется там долгим нажатием.', 'Tap to add to the home screen. Press and hold it there to change its size.'],
+  widgetNo: ['Додайте віджет із меню головного екрана', 'Добавьте виджет из меню главного экрана', 'Add the widget from the home screen menu'],
+  wRow: ['Вузький плеєр', 'Узкий плеер', 'Slim player'],
+  wShelf: ['Плеєр і плейлисти', 'Плеер и плейлисты', 'Player and playlists'],
+  wRecent: ['Зараз і нещодавнє', 'Сейчас и недавнее', 'Now and recent'],
+  wDisc: ['Платівка', 'Пластинка', 'Record'],
+  battery: ['Робота у фоні без обмежень', 'Работа в фоне без ограничений', 'Unrestricted background use'],
+  batteryNote: ['Щоб енергозбереження Samsung не зупиняло музику', 'Чтобы энергосбережение Samsung не останавливало музыку', 'So Samsung’s battery saving doesn’t stop the music'],
+  batteryOn: ['Дозволено', 'Разрешено', 'Allowed'],
+  allow: ['Дозволити', 'Разрешить', 'Allow'],
+  batteryAsk: ['Samsung може зупиняти музику у фоні', 'Samsung может останавливать музыку в фоне', 'Samsung may stop music in the background'],
+  appInfo: ['Дозволи й пам’ять', 'Разрешения и память', 'Permissions and storage'],
+  stuck: ['Музика не вмикається. Перевірте інтернет.', 'Музыка не включается. Проверьте интернет.', 'The music won’t start. Check your connection.'],
+  removedQueue: ['Прибрано з черги', 'Убрано из очереди', 'Removed from queue'],
+});
