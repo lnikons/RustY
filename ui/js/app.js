@@ -4,7 +4,7 @@ import * as A from './api.js';
 import { guessLang, setLang, t } from './i18n.js';
 import * as L from './library.js';
 import * as M from './menus.js';
-import { pages } from './pages.js';
+import { pages, playlistChanged } from './pages.js';
 import { sized } from './parse.js';
 import * as Pl from './player.js';
 import * as S from './settings.js';
@@ -381,7 +381,6 @@ function itemMenu(el, pos) {
     const own = view.data?.own && !nowTab && el.closest('.rows.body');
     M.songMenu(o, pos, {
       go, queueIndex: q ? Number(q.dataset.q) : undefined, playlist: own ? view.data.id : undefined,
-      onRemoved: () => { const l = view.data.songs; l.splice(l.indexOf(o), 1); el.closest('.row')?.remove(); $$('.rows.body .num b').forEach((b, i) => (b.textContent = i + 1)); },
     });
   } else if (o.target && o.target.type !== 'browse') M.cardMenu(o, pos.anchor ? { x: pos.anchor.getBoundingClientRect().left, y: pos.anchor.getBoundingClientRect().bottom } : pos, { go, changed: () => show(false, true), deleted: () => show(false, true) });
 }
@@ -473,6 +472,7 @@ setInterval(() => player.playing && tick(), 250);
 let lastActive = 0;
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (Date.now() - lastActive > 30000) { lastActive = Date.now(); send({ op: 'active' }); } });
 
+L.library.addEventListener('entry', (e) => playlistChanged(view.data, e.detail));
 L.library.addEventListener('change', drawSide);
 let who = null;
 engine.addEventListener('ready', async (e) => {

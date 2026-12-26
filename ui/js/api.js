@@ -28,10 +28,11 @@ export async function watch(videoId, playlistId, params) {
 }
 export const radio = (videoId) => watch(videoId, 'RDAMVM' + videoId, 'wAEB');
 
-/** Every song of a playlist, however long it is. `onPage` gets each new batch. */
+/** Every song of a playlist, however long it is. `onPage` gets each batch as it comes. */
 export async function wholePlaylist(id, onPage) {
   const p = await playlist(id);
   if (!p) return [];
+  onPage?.(p.tracks.slice());
   let next = p.next;
   for (let i = 0; next && i < 100; i++) {
     const c = await more(next);
@@ -54,10 +55,13 @@ async function edit(playlistId, actions) {
   if (r.status && r.status !== 'STATUS_SUCCEEDED') throw Object.assign(new Error(r.status), { reply: r });
   return r;
 }
-/** The site refuses a song the playlist already has and offers to "add anyway" (`dedupeOption`): that is `already` here. */
+/**
+ * Adds without letting the site look for repeats first: in a long playlist that takes a while, and RustY looks afterwards.
+ * `already`: the site refused anyway, because the song is there.
+ */
 export async function addToPlaylist(playlistId, videoId) {
   try {
-    const r = await edit(playlistId, [{ action: 'ACTION_ADD_VIDEO', addedVideoId: videoId }]);
+    const r = await edit(playlistId, [{ action: 'ACTION_ADD_VIDEO', addedVideoId: videoId, dedupeOption: 'DEDUPE_OPTION_SKIP' }]);
     return { setId: P.first(r, 'setVideoId') ?? '', already: false };
   } catch (e) {
     if (P.first(e.reply, 'dedupeOption')) return { setId: '', already: true };

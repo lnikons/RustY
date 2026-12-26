@@ -4,7 +4,7 @@ import * as A from './api.js';
 import { t } from './i18n.js';
 import * as L from './library.js';
 import * as Pl from './player.js';
-import { $, $$, ask, btn, closePopup, cover, esc, icon, popup, toast } from './ui.js';
+import { $, $$, ask, btn, closePopup, cover, esc, icon, popup, toast, toastWhenSeen } from './ui.js';
 
 export const needLogin = () => {
   if (engine.loggedIn) return false;
@@ -16,6 +16,8 @@ export const guard = (p) => p.catch((e) => {
   toast(e.offline ? t('offline') : t('failedAction'));
   throw e;
 });
+
+L.library.addEventListener('repeat', ({ detail }) => toastWhenSeen(t('alreadyIn', detail.song, detail.playlist)));
 
 /** Like in Spotify: the first click saves to Liked songs, a click on the check mark opens the playlists. */
 export async function saveClick(song, anchor) {
@@ -69,12 +71,15 @@ export async function saveMenu(song, anchor, at = {}) {
     if (e.target.closest('[data-done]')) {
       closePopup();
       const changes = [...now].filter(([k, v]) => v !== was.get(k));
-      const results = await Promise.allSettled(changes.map(([id, on]) => L.setInPlaylist(id, song.id, on)));
-      const bad = results.find((r) => r.status === 'rejected');
-      if (bad) console.error(bad.reason);
-      // The site knew better than a list that was still loading.
-      const twice = changes.find((_, i) => results[i].value?.already);
-      toast(bad ? t('failedAction') : twice ? t('alreadyIn', list?.find((p) => p.id === twice[0])?.title ?? '') : t('savedChanges'));
+      const title = (id) => (id === 'LM' ? t('liked') : list?.find((x) => x.id === id)?.title ?? '');
+      const unsay = toast(t('savedChanges'));
+      const results = await Promise.allSettled(changes.map(([id, on]) => L.setInPlaylist(id, song, on, title(id))));
+      const bad = changes.filter((_, i) => results[i].status === 'rejected');
+      if (!bad.length) return;
+      console.error(results.find((r) => r.status === 'rejected').reason);
+      unsay();
+      const missing = bad.filter(([, on]) => on).map(([id]) => title(id));
+      toast(missing.length ? t('addFailed', song.title, missing.join('», «')) : t('failedAction'));
     }
   };
   const learn = (o) => {
@@ -101,8 +106,12 @@ export async function createPlaylist(songs = []) {
 
 export async function dropOn(playlistId, title, song) {
   if (needLogin()) return;
-  const { already } = await guard(L.setInPlaylist(playlistId, song.id, true));
-  toast(t(already ? 'alreadyIn' : 'addedTo', title));
+  const unsay = toast(L.isFresh(playlistId, song.id) ? t('alreadyIn', song.title, title) : t('addedTo', title));
+  try { await L.setInPlaylist(playlistId, song, true, title); } catch (e) {
+    console.error(e);
+    unsay();
+    toast(t('addFailed', song.title, title));
+  }
 }
 
 export const linkOf = (o) => 'https://music.youtube.com/' + (o.kind === 'song' ? `watch?v=${o.id}`
@@ -126,7 +135,7 @@ function menu(items, at) {
   };
 }
 
-/** `ctx`: { playlist, onRemoved, queueIndex, go } */
+/** `ctx`: { playlist, queueIndex, go } */
 export function songMenu(song, at, ctx) {
   const liked = L.library.liked.has(song.id);
   const pos = at.anchor ? (() => { const r = at.anchor.getBoundingClientRect(); return { x: r.right - 260, y: r.bottom + 6 }; })() : at;
@@ -137,7 +146,7 @@ export function songMenu(song, at, ctx) {
     '-',
     ['circle-plus', t('addTo'), () => saveMenu(song, null, pos)],
     [liked ? 'heart-fill' : 'heart', liked ? t('removeLiked') : t('addLiked'), () => needLogin() || guard(L.setLiked(song.id, !liked))],
-    ctx.playlist && ['trash-2', t('removeFrom'), async () => { await guard(L.setInPlaylist(ctx.playlist, song.id, false)); ctx.onRemoved?.(); toast(t('removed')); }],
+    ctx.playlist && ['trash-2', t('removeFrom'), async () => { await guard(L.removeRow(ctx.playlist, song)); toast(t('removed')); }],
     ctx.queueIndex !== undefined && ctx.queueIndex !== Pl.player.index && ['x', t('removeQueue'), () => Pl.removeAt(ctx.queueIndex)],
     '-',
     song.artists[0]?.id && ['user-round', t('goArtist'), () => ctx.go('artist', { id: song.artists[0].id })],

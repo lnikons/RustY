@@ -6,7 +6,7 @@ import * as A from './api.js';
 import { getLang, guessLang, LANGS, setLang, t } from './i18n.js';
 import * as L from './library.js';
 import * as M from './menus.js';
-import { pages } from './pages.js';
+import { pages, playlistChanged } from './pages.js';
 import { sized } from './parse.js';
 import * as Pl from './player.js';
 import * as S from './settings.js';
@@ -14,7 +14,7 @@ import * as Th from './theme.js';
 import * as U from './update.js';
 import { gestures } from './gestures.js';
 import { settingsPage } from './phone-settings.js';
-import { $, $$, artists, ask, big, btn, closePopup, cover, esc, forget, icon, listOf, markPlaying, note, quick, saveBtn, skeleton, thing, time, toast } from './ui.js';
+import { $, $$, artists, ask, big, btn, closePopup, cover, esc, forget, icon, listOf, markPlaying, note, quick, saveBtn, setAway, skeleton, thing, time, toast } from './ui.js';
 
 const { player, current } = Pl;
 const LOGO = '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 22 22"><circle cx="11" cy="11" r="11" fill="var(--acc)"/><path d="M7 8v6M11 5.5v11M15 8v6" stroke="var(--on)" stroke-width="2.2" stroke-linecap="round"/></svg>RustY';
@@ -518,7 +518,6 @@ function itemMenu(el) {
     const own = view.data?.own && !nowTab && el.closest('.rows.body');
     songSheet(o, {
       queueIndex: q ? Number(q.dataset.q) : undefined, playlist: own ? view.data.id : undefined,
-      onRemoved: () => { const l = view.data.songs; l.splice(l.indexOf(o), 1); el.closest('.row')?.remove(); },
     });
   } else if (o.target && o.target.type !== 'browse') {
     from = o; // "Play" in this menu starts this card
@@ -582,6 +581,7 @@ let lastActive = 0;
 function active() { if (Date.now() - lastActive > 30000) { lastActive = Date.now(); send({ op: 'active' }); } }
 addEventListener('pointerdown', active);
 
+L.library.addEventListener('entry', (e) => playlistChanged(view.data, e.detail));
 L.library.addEventListener('change', () => { tellNow(); tellTiles(); });
 let who = null;
 engine.addEventListener('ready', async (e) => {
@@ -649,7 +649,7 @@ const commands = {
   back: goBack, network,
 };
 listen('android', ({ cmd, arg }) => { if (!['back', 'network'].includes(cmd)) active(); commands[cmd]?.(arg); });
-listen('visible', (on) => { visible = on; if (on) { tick(); refreshSettings(); } else keepPlace(); });
+listen('visible', (on) => { visible = on; setAway(!on); if (on) { tick(); refreshSettings(); } else keepPlace(); });
 listen('insets', (i) => {
   const st = document.documentElement.style;
   for (const k of ['top', 'bottom', 'left', 'right']) st.setProperty(`--i-${k}`, `${Number(i[k]) || 0}px`);

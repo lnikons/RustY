@@ -68,7 +68,8 @@ const T = {
   addedLiked: ['Додано в «Уподобане»', 'Добавлено в «Любимое»', 'Added to Liked songs'],
   change: ['Змінити', 'Изменить', 'Change'],
   savedChanges: ['Плейлисти оновлено', 'Плейлисты обновлены', 'Playlists updated'],
-  alreadyIn: ['Уже є в «{0}»', 'Уже есть в «{0}»', 'Already in “{0}”'],
+  alreadyIn: ['«{0}» уже є в «{1}»', '«{0}» уже есть в «{1}»', '“{0}” is already in “{1}”'],
+  addFailed: ['Не вдалося додати «{0}» до «{1}»', 'Не удалось добавить «{0}» в «{1}»', 'Couldn’t add “{0}” to “{1}”'],
   addedTo: ['Додано в «{0}»', 'Добавлено в «{0}»', 'Added to “{0}”'],
   removed: ['Прибрано', 'Убрано', 'Removed'],
   queued: ['Додано в чергу', 'Добавлено в очередь', 'Added to queue'],
@@ -161,3 +162,20 @@ export function setLang(l) {
 export const guessLang = () => (navigator.languages ?? [navigator.language]).map((l) => l.slice(0, 2)).find((l) => LANGS[l]) ?? 'en';
 export const t = (key, ...args) => (T[key]?.[order.indexOf(lang)] ?? key).replace(/\{(\d)\}/g, (_, i) => args[i]);
 export const _all = T;
+
+const COUNTED = {
+  uk: [['пісня', 'пісні', 'пісень'], ['трек', 'треки', 'треків'], ['композиція', 'композиції', 'композицій']],
+  ru: [['песня', 'песни', 'песен'], ['трек', 'трека', 'треков'], ['композиция', 'композиции', 'композиций']],
+  en: [['song', 'songs', 'songs'], ['track', 'tracks', 'tracks']],
+};
+/** "11 пісень" from the site → "12 пісень". A text without an exact number of songs stays as it is. */
+export function recount(text, by) {
+  for (const forms of COUNTED[lang]) {
+    const m = String(text ?? '').match(new RegExp(`(\\d[\\d\\s.,]*)\\s(${forms.join('|')})(?!\\p{L})`, 'iu'));
+    if (!m) continue;
+    const n = Math.max(0, Number(m[1].replace(/\D/g, '')) + by);
+    const form = { one: 0, few: 1 }[new Intl.PluralRules(lang).select(n)] ?? 2;
+    return text.replace(m[0], () => `${n.toLocaleString(lang)} ${forms[form]}`);
+  }
+  return text;
+}

@@ -94,6 +94,7 @@ export const listOf = (el) => things.get(Number(el.closest('[data-list]')?.datas
 export const skeleton = () => `<div class="pad sk" aria-busy="true"><div class="sk1"></div><div class="skq">${'<div></div>'.repeat(12)}</div><div class="sk1"></div><div class="skc">${'<div></div>'.repeat(6)}</div></div>`;
 export const note = (msg, action = '') => `<div class="pad note"><p>${esc(msg)}</p>${action}</div>`;
 
+/** Returns a function that takes the message away early. */
 export function toast(msg, action) {
   const el = document.createElement('div');
   el.className = 'toast';
@@ -103,7 +104,17 @@ export function toast(msg, action) {
   $('#toasts').append(el);
   while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove();
   setTimeout(gone, action ? 6000 : 3500);
+  return gone;
 }
+let away = document.hidden;
+const unseen = [];
+export function setAway(on) {
+  away = on;
+  if (!on) unseen.splice(0).forEach((m) => toast(m));
+}
+document.addEventListener('visibilitychange', () => setAway(document.hidden));
+/** For news that comes by itself: waits until someone looks at the window. */
+export const toastWhenSeen = (msg) => (away ? unseen.push(msg) : toast(msg));
 
 /** Dialog with an optional text field. Resolves to the text, `true`, or null when dismissed. */
 export function ask({ title, input, value = '', ok, danger }) {

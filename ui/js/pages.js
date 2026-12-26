@@ -1,12 +1,12 @@
 // Page contents. Each page returns { html, after?(el), more? } for the router in app.js.
 import * as A from './api.js';
 import { engine, invoke } from './bridge.js';
-import { getLang, LANGS, t } from './i18n.js';
-import { library, noteSongs } from './library.js';
+import { getLang, LANGS, recount, t } from './i18n.js';
+import { library, noteSongs, patch } from './library.js';
 import * as S from './settings.js';
 import * as Th from './theme.js';
 import * as U from './update.js';
-import { $, big, btn, card, cover, esc, head, icon, note, quick, ref, row, shelf } from './ui.js';
+import { $, $$, big, btn, card, cover, esc, head, icon, markPlaying, note, quick, ref, row, shelf, thing } from './ui.js';
 import { sized } from './parse.js';
 
 const pad = (html) => `<div class="pad">${html}</div>`;
@@ -99,6 +99,42 @@ export const pages = {
   settings,
 };
 
+const playButtons = () => big('all-play', t('play'), 'play-fill', 'solid') + big('all-shuffle', t('shuffle'), 'shuffle', 'soft');
+
+/** A song came to a playlist or left it: brings what is on the screen up to date without loading it again. */
+export function playlistChanged(data, { on, playlist, song }) {
+  const by = on ? 1 : -1;
+  if (on !== undefined) for (const el of $$('#page .card')) {
+    const c = thing(el);
+    if (c?.target?.type === 'playlist' && c.target.id === playlist) $('.su', el).textContent = c.subtitle = recount(c.subtitle, by);
+  }
+  if (data?.kind !== 'playlist' || data.id !== playlist) return;
+  const box = $('#page .rows.body');
+  const count = () => { data.info = data.info.map((x) => recount(x, by)); $('#page [data-info]').innerHTML = data.line(); };
+  const take = (s) => {
+    data.songs.splice(data.songs.indexOf(s), 1);
+    $$('.row', box).find((r) => thing(r) === s)?.remove();
+    $$('.row', box).forEach((r, i) => { r.dataset.n = i; $('.num b', r).textContent = i + 1; });
+    if (!data.songs.length) box.innerHTML = note(t('empty'));
+  };
+  if (on === undefined) {
+    // The site's list was loaded in the moment before we learned the id: the same entry is shown twice.
+    if (data.songs.includes(song) && data.songs.some((s) => s !== song && s.setId === song.setId)) { take(song); count(); }
+    return;
+  }
+  count();
+  if (on) {
+    if (!data.whole) return; // comes with the last part of the list
+    if (!data.songs.length) box.replaceChildren();
+    data.songs.push(song);
+    box.insertAdjacentHTML('beforeend', row(song, data.songs.length - 1, { album: true }));
+    if (!$('#page [data-act=all-play]')) $('#page .hero .acts').insertAdjacentHTML('afterbegin', playButtons());
+    return markPlaying();
+  }
+  const s = data.songs.find((x) => x === song || (song.setId && x.setId === song.setId));
+  if (s) take(s);
+}
+
 async function collection(id, kind) {
   if (id === 'LM' && !engine.loggedIn) return { html: loginNote(t('libraryLogin')) };
   const c = kind === 'album' ? await A.album(id) : await A.playlist(id);
@@ -110,13 +146,20 @@ async function collection(id, kind) {
   const by = c.artists.length ? c.artists.map((a) => `<a href="#" data-act="artist" data-id="${esc(a.id)}">${esc(a.name)}</a>`).join(', ') : esc(c.author);
   const opts = { album: kind === 'playlist', cover: kind === 'playlist' };
   const n = ref(c.tracks);
+  if (kind === 'playlist' && id !== 'LM') {
+    const now = patch(id, c.tracks, !c.next);
+    c.info = c.info.map((x) => recount(x, now.length - c.tracks.length));
+    c.tracks.splice(0, Infinity, ...now);
+  }
+  const data = { ...c, id, kind, own, songs: c.tracks, whole: !c.next, line: () => [by, ...data.info.map(esc)].filter(Boolean).join(' · ') };
   return {
-    data: { ...c, id, kind, own, songs: c.tracks, next: c.next },
-    html: `<header class="hero" style="${Th.headerStyle(col)}">${id === 'LM' ? `<span class="cv big heart">${icon('heart-fill', 72)}</span>` : cover(c.image, 188, 'big')}<div class="info">${c.subtitle.length ? `<p class="kind">${esc(c.subtitle.join(' · '))}</p>` : ''}<h1>${esc(c.title)}</h1><p>${[by, ...c.info.map(esc)].filter(Boolean).join(' · ')}</p>
-      <div class="acts">${c.tracks.length ? big('all-play', t('play'), 'play-fill', 'solid') + big('all-shuffle', t('shuffle'), 'shuffle', 'soft') : ''}${kind === 'album' && c.listId ? big('save-album', c.saved ? t('savedAlbum') : t('saveAlbum'), c.saved ? 'check' : 'plus', 'soft') : ''}${own ? btn('rename', t('rename'), 'pencil', 18, 'soft') + btn('delete-playlist', t('remove'), 'trash-2', 18, 'soft') : ''}</div></div></header>
+    data,
+    html: `<header class="hero" style="${Th.headerStyle(col)}">${id === 'LM' ? `<span class="cv big heart">${icon('heart-fill', 72)}</span>` : cover(c.image, 188, 'big')}<div class="info">${c.subtitle.length ? `<p class="kind">${esc(c.subtitle.join(' · '))}</p>` : ''}<h1>${esc(c.title)}</h1><p data-info>${data.line()}</p>
+      <div class="acts">${c.tracks.length ? playButtons() : ''}${kind === 'album' && c.listId ? big('save-album', c.saved ? t('savedAlbum') : t('saveAlbum'), c.saved ? 'check' : 'plus', 'soft') : ''}${own ? btn('rename', t('rename'), 'pencil', 18, 'soft') + btn('delete-playlist', t('remove'), 'trash-2', 18, 'soft') : ''}</div></div></header>
       <div class="rows body${opts.cover ? '' : ' plain'}" data-list="${n}">${c.tracks.map((s, i) => row(s, i, opts)).join('') || note(t('empty'))}</div>${c.related.length ? pad(c.related.map((s) => shelf(s)).join('')) : ''}`,
     more: endless(c.next, A.more, (m) => {
-      const songs = m.items.filter((s) => s.kind === 'song');
+      data.whole = !m.next;
+      const songs = patch(id, m.items.filter((s) => s.kind === 'song'), data.whole, c.tracks);
       const from = c.tracks.length;
       c.tracks.push(...songs);
       $('#page .rows.body').insertAdjacentHTML('beforeend', songs.map((s, i) => row(s, from + i, opts)).join(''));
