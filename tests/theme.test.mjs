@@ -3,6 +3,8 @@ import { test } from 'node:test';
 
 // theme.js talks to the app on import: give it a stand-in.
 globalThis.localStorage = {};
+const every = setInterval;
+globalThis.setInterval = (...a) => every(...a).unref();
 globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
 globalThis.window = { __TAURI__: { core: { invoke: async () => null }, event: { listen: async () => () => {} }, window: { getCurrentWindow: () => ({}) } } };
 const T = await import('../ui/js/theme.js');

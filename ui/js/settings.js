@@ -2,6 +2,7 @@
 const DEFAULTS = {
   lang: '', mode: 'dark', tint: true, accent: 'song', accentColor: '#ffb454', theme: '', scheme: '',
   autoplay: true, toTray: true, notify: false, updCheck: true, updAuto: true, volume: 70, welcomed: false,
+  fair: 'small', saveTo: 'LM', saveToTitle: '',
 };
 let data = { ...DEFAULTS };
 try { data = { ...DEFAULTS, ...JSON.parse(localStorage.settings ?? '{}') }; } catch { /* damaged: use defaults */ }

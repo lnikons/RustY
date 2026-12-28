@@ -1,20 +1,24 @@
 // The phone's shell: router, bottom bar, mini player, "Now playing", sheets and what Android needs to know.
 // Pages, player, library and menus are shared with the Windows app (see /ui/js).
 import './words.js';
-import { engine, invoke, listen, send } from './bridge.js';
+import { engine, hello, invoke, listen, net, send, setOnline } from './bridge.js';
+import * as D from './downloads.js';
 import * as A from './api.js';
 import { getLang, guessLang, LANGS, setLang, t } from './i18n.js';
 import * as L from './library.js';
 import * as M from './menus.js';
-import { pages, playlistChanged } from './pages.js';
-import { sized } from './parse.js';
+import { markDownloads, pages, playlistChanged } from './pages.js';
+import { sized } from './art.js';
 import * as Pl from './player.js';
 import * as S from './settings.js';
+import './smart.js';
+import { from as partsFrom, playPage, playTarget, warm } from './start.js';
 import * as Th from './theme.js';
 import * as U from './update.js';
+import { resumeWave, startWave } from './wave.js';
 import { gestures } from './gestures.js';
 import { settingsPage } from './phone-settings.js';
-import { $, $$, artists, ask, big, btn, closePopup, cover, esc, forget, icon, listOf, markPlaying, note, quick, saveBtn, setAway, skeleton, thing, time, toast } from './ui.js';
+import { $, $$, artists, ask, big, btn, busy, closePopup, cover, esc, forget, icon, listOf, markAir, markPlaying, markShuffle, note, quick, recMark, saveBtn, setAway, shuffleBtn, skeleton, thing, time, toast } from './ui.js';
 
 const { player, current } = Pl;
 const LOGO = '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 22 22"><circle cx="11" cy="11" r="11" fill="var(--acc)"/><path d="M7 8v6M11 5.5v11M15 8v6" stroke="var(--on)" stroke-width="2.2" stroke-linecap="round"/></svg>RustY';
@@ -70,7 +74,7 @@ async function show(back = false, quiet = false) {
     const y = quiet ? el.scrollTop : back ? h.scroll ?? 0 : 0;
     el.innerHTML = v.html;
     el.scrollTop = y;
-    markPlaying();
+    mark();
     forget();
     fill();
   } catch (e) {
@@ -78,9 +82,10 @@ async function show(back = false, quiet = false) {
     console.error(e);
     view = {};
     failed = true;
-    el.innerHTML = note(e.offline || !online ? t('offline') : t('failed'), big('retry', t('retry'), '', 'prim'));
+    el.innerHTML = note(e.offline || !net.online ? t('offline') : t('failed'), big('retry', t('retry'), '', 'prim') + (D.ready().length ? big('downloads', t('downloads'), 'download') : ''));
   }
 }
+const mark = () => { markPlaying(); markShuffle(view.data?.id); markAir(); };
 function fill() {
   const el = $('#page');
   $('#top').classList.toggle('over', el.scrollTop > 4);
@@ -175,11 +180,17 @@ function bindSearch() {
 }
 
 // ---------- mini player ----------
+let coming = null; // the card just pressed, until its first song is known
 function drawDock() {
+  if (coming) {
+    $('#dock').hidden = false;
+    $('#dock').innerHTML = `<div class="pn">${coming.target?.id === 'LM' ? `<span class="cv heart">${icon('heart-fill', 20)}</span>` : cover(coming.image, 46)}<div class="tt"><span class="ti">${esc(coming.title)}</span><span class="su">${t('starting')}</span></div></div><span class="ib"><i class="wait"></i></span>`;
+    return;
+  }
   const s = current();
   $('#dock').hidden = !s;
   if (!s) return;
-  $('#dock').innerHTML = `<div class="pn" data-act="now" role="button" aria-label="${t('openNow')}">${cover(s.image, 46)}<div class="tt"><span class="ti">${esc(s.title)}</span><span class="su">${esc(s.artists.map((a) => a.name).join(', '))}</span></div></div><button class="skip" data-act="skip-ad" aria-label="${t('skipAd')}" hidden>${t('skip')}</button>${saveBtn(s)}<button class="ib play" data-act="toggle-play"></button>${btn('next', t('next'), 'skip-forward', 22)}<i class="bar"></i>`;
+  $('#dock').innerHTML = `<div class="pn" data-act="now" role="button" aria-label="${t('openNow')}">${cover(s.image, 46)}<div class="tt"><span class="ti">${esc(s.title)}</span><span class="su">${recMark(s)}${esc(s.artists.map((a) => a.name).join(', '))}</span></div></div><button class="skip" data-act="skip-ad" aria-label="${t('skipAd')}" hidden>${t('skip')}</button>${saveBtn(s)}<button class="ib play" data-act="toggle-play"></button>${btn('next', t('next'), 'skip-forward', 22)}<i class="bar"></i>`;
   drawState();
 }
 function playIcon(size) {
@@ -190,7 +201,7 @@ function playIcon(size) {
 let nowTab = null; // 'player', 'lyrics' or 'queue'
 let words = { id: null, data: undefined };
 const range = (max, value) => `<input type="range" data-r="seek" min="0" max="${Number(max) || 1}" step="any" value="${Number(value) || 0}" aria-label="${t('seek')}">`;
-const controls = () => `<div class="ctl">${btn('shuffle', t('shuffle'), 'shuffle', 22, player.shuffle ? 'act' : '')}${btn('prev', t('prev'), 'skip-back', 30)}<button class="pp" data-act="toggle-play" aria-label="${player.playing ? t('pause') : t('play')}">${playIcon(30)}</button>${btn('next', t('next'), 'skip-forward', 30)}${btn('repeat', t('repeat'), player.repeat === 'one' ? 'repeat-1' : 'repeat', 22, player.repeat !== 'off' ? 'act' : '')}</div>`;
+const controls = () => `<div class="ctl">${shuffleBtn(22)}${btn('prev', t('prev'), 'skip-back', 30)}<button class="pp" data-act="toggle-play" aria-label="${player.playing ? t('pause') : t('play')}">${playIcon(30)}</button>${btn('next', t('next'), 'skip-forward', 30)}${btn('repeat', t('repeat'), player.repeat === 'one' ? 'repeat-1' : 'repeat', 22, player.repeat !== 'off' ? 'act' : '')}</div>`;
 
 function openNow(which) {
   if (!current()) return;
@@ -212,7 +223,7 @@ function drawNow() {
   const was = !el.hidden;
   el.hidden = false;
   el.className = `${nowTab === 'player' ? 'full' : 'panel'}${was ? ' still' : ''}`;
-  const title = `<div class="nt"><div class="tt"><h1>${esc(s.title)}</h1><span class="su">${artists(s)}</span></div>${saveBtn(s)}</div>`;
+  const title = `<div class="nt"><div class="tt"><h1>${esc(s.title)}</h1><span class="su">${recMark(s)}${artists(s)}</span></div>${saveBtn(s)}</div>`;
   el.innerHTML = `<header>${btn('now-close', t('collapse'), 'chevron-down', 26)}<span class="from">${esc(player.source && player.source !== player.queue[0].title ? player.source : t('nowPlaying'))}</span>${btn('menu-now', t('more'), 'ellipsis', 24)}</header>
     <div class="nb"><div class="nl">${s.image ? `<img class="art" src="${esc(sized(s.image, 720))}" alt="" draggable="false">` : `<span class="art none">${icon('music', 96)}</span>`}${title}</div>
     ${nowTab === 'player' ? '' : '<div id="nowbody"></div>'}
@@ -264,12 +275,13 @@ function drawState() {
     b.innerHTML = playIcon(b.classList.contains('pp') ? 30 : 26);
     b.setAttribute('aria-label', player.playing ? t('pause') : t('play'));
   }
-  $('.ctl [data-act=shuffle]')?.classList.toggle('act', player.shuffle);
+  const sh = $('.ctl [data-act=shuffle]');
+  if (sh) sh.outerHTML = shuffleBtn(22);
   const r = $('.ctl [data-act=repeat]');
   if (r) { r.classList.toggle('act', player.repeat !== 'off'); r.innerHTML = icon(player.repeat === 'one' ? 'repeat-1' : 'repeat', 22); }
   for (const a of $$('.adn')) a.hidden = !player.ad;
   for (const b of $$('.skip')) b.hidden = !(player.ad && canSkip);
-  markPlaying();
+  mark();
   tick();
 }
 // YouTube decides when an ad may be skipped and takes the press only on its own page: RustY opens it.
@@ -317,13 +329,14 @@ function remember(o) {
 async function play(run, origin = null) {
   from = origin;
   wantsPause = false;
+  if (origin) { coming = origin; drawDock(); }
   try { await run(); } catch (e) { from = null; M.guard(Promise.reject(e)).catch(() => {}); }
+  if (origin && coming === origin) { coming = null; drawDock(); }
 }
 
 // ---------- what Android shows: notification, lock screen, widgets ----------
 let sent = '';
 let sentAt = { time: 0, at: 0, playing: false };
-let online = true;
 function tellNow() {
   const s = current();
   const p = Pl.position();
@@ -369,13 +382,12 @@ let loadingSince = 0;
 const reload = () => { const s = current(); if (s) { loadingSince = Date.now(); send({ op: 'load', video: s.id, start: Math.max(0, good.id === s.id ? good.time : player.time) }); } };
 player.addEventListener('time', () => { if (player.playing && !player.loading && !player.ad && player.time !== good.time) good = { id: current()?.id, time: player.time, at: Date.now() }; });
 function network(on) {
-  online = on;
   if (!on) { cut ||= player.playing || player.loading; return; }
   if (failed) show();
   if (!cut && !player.playing) return;
   const song = current();
   const check = () => {
-    if (wantsPause || !online || current() !== song || Date.now() - good.at < 2500 || (player.ad && player.playing)) return;
+    if (wantsPause || !net.online || current() !== song || Date.now() - good.at < 2500 || (player.ad && player.playing)) return;
     reload();
   };
   setTimeout(check, 3000);
@@ -386,7 +398,7 @@ setInterval(() => {
   if (!player.loading || player.ad) { loadingSince = 0; return; }
   loadingSince ||= Date.now();
   const s = (Date.now() - loadingSince) / 1000;
-  if (s > 20 && !player.retried && online && engine.player) { player.retried = true; send({ op: 'load', video: current().id, start: player.time }); }
+  if (s > 20 && !player.retried && net.online && engine.player) { player.retried = true; send({ op: 'load', video: current().id, start: player.time }); }
   if (s > 45) { giveUp(); toast(t('stuck')); invoke('needs_app'); }
 }, 1000);
 function giveUp() {
@@ -405,22 +417,12 @@ const playFrom = (el) => {
   const list = listOf(el);
   if (!list) return play(() => Pl.playRadio(song));
   const inPage = view.data?.kind && el.closest('.rows.body');
+  if (list === view.data?.songs) return play(() => playPage(view.data, list.indexOf(song)), pageCard());
   play(() => Pl.playSongs(list, Math.max(0, list.indexOf(song)), inPage ? view.data.title : ''), inPage ? pageCard() : null);
 };
-const pageCard = () => ({ kind: view.data.kind, title: view.data.title, image: view.data.image, target: { type: view.data.kind, id: view.data.id } });
-function playAll(shuffle) {
-  const d = view.data;
-  Pl.toggleShuffle(shuffle);
-  play(async () => {
-    Pl.playSongs(d.songs, shuffle ? Math.floor(Math.random() * d.songs.length) : 0, d.title);
-    if (d.next) {
-      const first = current();
-      const all = await A.wholePlaylist(d.id).catch(() => []);
-      if (current() === first) Pl.enqueue(all.slice(d.songs.length));
-    }
-  }, pageCard());
-}
-const playCard = (c) => play(async () => Pl.playSongs(await M.songsOf(c.target), 0, c.title), c);
+const pageCard = () => (view.data.kind === 'downloads' ? null : { kind: view.data.kind, title: view.data.title, image: view.data.image, target: { type: view.data.kind, id: view.data.id } });
+const playAll = (shuffle) => play(() => playPage(view.data, null, { shuffle }), pageCard());
+const playCard = (c) => play(() => playTarget(c.target, c.title), c);
 function toggle(on) {
   if (on !== undefined && on === player.playing) return tellNow();
   wantsPause = player.playing;
@@ -435,12 +437,13 @@ const acts = {
   'clear-q': () => { $('#q').value = ''; $('#q').focus(); $('#q').oninput(); },
   'clear-searches': () => { store('searches', []); $('#sugg').hidden = true; syncBack(); },
   suggest: (b) => runSearch(b.textContent),
-  'toggle-play': () => toggle(), next: () => Pl.next(), prev: () => Pl.prev(), shuffle: () => Pl.toggleShuffle(), repeat: () => Pl.cycleRepeat(),
+  'toggle-play': () => toggle(), next: () => Pl.next(), prev: () => Pl.prev(), shuffle: () => { Pl.cycleShuffle(); if (Pl.shuffleMode() === 'smart') toast(t('smartOn')); }, repeat: () => Pl.cycleRepeat(),
   now: () => openNow('player'), 'now-close': () => (nowTab === 'player' ? closeNow() : openNow('player')), 'now-tab': (b) => openNow(nowTab === b.dataset.v ? 'player' : b.dataset.v),
   lrc: (b) => { handScroll = 0; Pl.seek(Number(b.dataset.t)); },
   open: (b) => open(thing(b)), more: (b) => { const m = thing(b); open({ kind: m.type, target: m, title: m.title }); },
+  wave: (b) => { if (player.wave && current()) toggle(); else busy($('.ap', b), play(startWave)); },
   'row-play': playFrom,
-  'card-play': (b) => { const c = thing(b); c.kind === 'song' || c.target.type === 'mix' ? open(c) : playCard(c); },
+  'card-play': (b) => { const c = thing(b); busy($('.go', b.closest('.card') ?? b) ?? null, c.kind === 'song' || c.target.type === 'mix' ? open(c) : playCard(c)); },
   'best-play': async (b) => {
     const c = thing(b);
     if (c.kind !== 'artist') return acts['card-play'](b);
@@ -460,7 +463,21 @@ const acts = {
   'search-chip': (b) => { trail[at] = { page: 'search', args: { q: here().args.q, params: b.dataset.v, chips: view.chips } }; show(); },
   'lib-tab': (b) => { trail[at] = { page: 'library', args: { tab: b.dataset.v } }; show(); },
   login: () => { welcomed(); invoke('engine_login'); }, guest: welcomed,
-  logout: () => invoke('engine_logout'), engine: () => invoke('engine_show'),
+  logout: () => M.guard(M.signOut()),
+  downloads: () => { tab('library'); acts['lib-tab']({ dataset: { v: 'downloads' } }); },
+  'dl-all': async () => {
+    const { data } = view;
+    const { done, busy: coming } = D.among(data.songs);
+    if (coming) return D.remove(data.songs.filter((s) => D.active(D.stateOf(s.id))).map((s) => s.id));
+    if (done && done >= data.songs.filter((s) => !s.unavailable).length) return M.removeDownloads(data.songs.filter((s) => D.stateOf(s.id)).map((s) => s.id), t('dlRemoveListAsk', data.title));
+    if (M.cantDownload()) return;
+    M.download(data.songs);
+    // The part of a long list that the page has not shown yet.
+    if (data.next) await M.guard((async () => { let first = true; for await (const songs of partsFrom(data)) { if (!first) D.download(songs); first = false; } })());
+  },
+  'dl-cancel': (b) => D.remove([thing(b).id]), 'dl-retry': (b) => M.download([thing(b)]),
+  'dl-cancel-all': () => D.remove(D.unfinished().map((d) => d.id)),
+  'dl-remove-all': () => M.removeDownloads(D.ready().map((d) => d.id), t('dlRemoveAllAsk')), engine: () => invoke('engine_show'),
   share: () => { const o = sheetFor; closePopup(); invoke('share', { text: M.linkOf(o) }); },
   toggle: (b) => { const on = b.getAttribute('aria-checked') !== 'true'; S.set(b.dataset.k, on); b.setAttribute('aria-checked', on); },
   accent: (b) => { S.set('accent', b.dataset.v); refreshSettings(); },
@@ -543,6 +560,7 @@ document.addEventListener('click', (e) => {
   const r = e.target.closest('[data-song-row], .quick[data-i], .best');
   if (r && !e.target.closest('button, .grip')) r.dataset.songRow ? playFrom(r) : open(thing(r));
 });
+document.addEventListener('touchstart', (e) => { const b = e.target.closest?.('.go'); if (b) warm(thing(b)?.target); }, { passive: true });
 document.addEventListener('input', (e) => {
   const r = e.target;
   if (r.dataset.r === 'seek') { dragging = true; r.style.setProperty('--p', `${(r.value / r.max) * 100}%`); $('.t0').textContent = time(r.value); }
@@ -564,6 +582,7 @@ player.addEventListener('song', () => {
   const s = current();
   player.retried = false;
   loadingSince = 0;
+  coming = null;
   good = { id: s.id, time: player.time, at: 0 };
   drawDock();
   drawNow();
@@ -574,6 +593,7 @@ player.addEventListener('song', () => {
 player.addEventListener('state', () => { drawState(); tellNow(); keepPlace(); });
 player.addEventListener('queue', () => { drawQueue(); tellNow(); });
 player.addEventListener('time', () => { tick(); tellNow(); keepPlace(); });
+player.addEventListener('cut', () => toast(t('cutList')));
 player.addEventListener('unplayable', (e) => toast(t('cantPlay', e.detail.title)));
 setInterval(() => player.playing && tick(), 250);
 
@@ -582,6 +602,12 @@ function active() { if (Date.now() - lastActive > 30000) { lastActive = Date.now
 addEventListener('pointerdown', active);
 
 L.library.addEventListener('entry', (e) => playlistChanged(view.data, e.detail));
+const inDownloads = () => here().page === 'library' && here().args.tab === 'downloads';
+D.downloads.addEventListener('list', () => { if (inDownloads()) show(false, true); else markDownloads(view.data); });
+player.patient = true; // the music goes on by itself when the connection returns
+player.addEventListener('held', () => { cut = true; });
+player.addEventListener('away', () => toast(t('offlineSong')));
+net.addEventListener('change', () => { network(net.online); if (!net.online && D.ready().length) toast(t('offlineNow')); });
 L.library.addEventListener('change', () => { tellNow(); tellTiles(); });
 let who = null;
 engine.addEventListener('ready', async (e) => {
@@ -633,7 +659,7 @@ const commands = {
   toggle: () => toggle(), play: () => toggle(true), pause: () => toggle(false),
   next: () => { wantsPause = false; Pl.next(); }, prev: () => { wantsPause = false; Pl.prev(); if (!player.playing) Pl.toggle(); },
   seek: (s) => Pl.seek(Number(s) || 0),
-  like: () => { const s = current(); if (s && engine.loggedIn) L.setLiked(s.id, !L.library.liked.has(s.id)).catch(() => {}); },
+  like: () => { const s = current(); if (s && engine.loggedIn) M.like(s, !L.library.liked.has(s.id)); },
   tile: (v) => {
     const o = fromTile(v);
     if (!o) return;
@@ -646,7 +672,8 @@ const commands = {
     const o = fromTile(v);
     if (o) { closePopup(); hideSugg(); open(o); }
   },
-  back: goBack, network,
+  // The same connection as before may have moved from Wi-Fi to mobile data.
+  back: goBack, network: (on) => (net.online === on ? network(on) : setOnline(on)),
 };
 listen('android', ({ cmd, arg }) => { if (!['back', 'network'].includes(cmd)) active(); commands[cmd]?.(arg); });
 listen('visible', (on) => { visible = on; setAway(!on); if (on) { tick(); refreshSettings(); } else keepPlace(); });
@@ -667,9 +694,11 @@ S.onSetting((k, v) => {
 });
 
 // ---------- start ----------
+hello(); // everyone listens now: the first answer may have come while the scripts were loading
 setLang(S.get('lang') || guessLang());
 S.set('volume', 100); // the phone's own buttons set the volume
 Pl.restore();
+resumeWave();
 const place = recall('place', null);
 if (place && place.id === current()?.id) { player.time = Number(place.time) || 0; player.duration = Number(place.duration) || player.duration; from = place.from ?? null; }
 await Th.initTheme();

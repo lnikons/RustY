@@ -10,7 +10,9 @@ import android.os.Looper
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewCompat
@@ -36,12 +38,17 @@ class LiveWebView(val context: MutableContextWrapper) : WebView(context) {
 
 /** The official music.youtube.com page: plays the music and makes data requests with the user's own session. */
 @SuppressLint("SetJavaScriptEnabled")
-class Engine(app: Context) {
+class Engine(private val app: Context) {
     val view = LiveWebView(MutableContextWrapper(app))
 
     /** The page needs the user (sign-in, cookie choice, or they asked to see it). */
     var wanted = false
         private set
+
+    /** The page has opened, no matter from where. */
+    private var reached = false
+    private val lateCopy = Runnable { if (!reached && Kept.exists(app)) home(true) }
+    private val again = Runnable { if (!reached) home(false) }
 
     init {
         view.settings.apply {
@@ -81,10 +88,44 @@ class Engine(app: Context) {
         val exactly = { px: Int -> View.MeasureSpec.makeMeasureSpec(px, View.MeasureSpec.EXACTLY) }
         view.measure(exactly(1280), exactly(800))
         view.layout(0, 0, 1280, 800)
-        view.loadUrl(HOME)
+        home(false)
+    }
+
+    // ---------- opening the music page, with or without a connection ----------
+    /** Opens the music page: the site's own, or the kept copy of it. */
+    private fun home(fromCopy: Boolean) {
+        leave()
+        reached = false
+        Kept.serving = fromCopy
+        go(HOME)
+        // A weak signal is no better than none.
+        if (!fromCopy) Core.main.postDelayed(lateCopy, 12_000)
+    }
+
+    /** Another page is about to open: nothing should interrupt it. */
+    private fun leave() {
+        Core.main.removeCallbacks(lateCopy)
+        Core.main.removeCallbacks(again)
+        Kept.serving = false
+        reached = true
+    }
+
+    private fun failed() {
+        if (reached) return
+        if (!Kept.serving && Kept.exists(app)) return home(true)
+        Core.ui?.emit("engine", """{"kind":"unreachable"}""")
+        Core.main.removeCallbacks(lateCopy)
+        Core.main.postDelayed(again, 5_000)
     }
 
     private inner class Client : WebViewClient() {
+        override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? = Kept.file(app, r.url.toString())
+
+        override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
+            // Aborted: another page was opened in the meantime.
+            if (r.isForMainFrame && r.url.toString() == HOME && e.description != "net::ERR_ABORTED") failed()
+        }
+
         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
             if (!r.isForMainFrame) return false
             val url = r.url.toString()
@@ -110,11 +151,14 @@ class Engine(app: Context) {
 
     private fun onMessage(raw: String) {
         when {
-            raw.startsWith("{\"kind\":\"consent\"") -> show(true)
-            raw.startsWith("{\"kind\":\"ready\"") -> if (!byHand) show(false)
+            raw.startsWith("{\"kind\":\"keep\"") -> return Kept.save(app, raw)
+            raw.startsWith("{\"kind\":\"unkeep\"") -> return Kept.forget(app)
+            raw.startsWith("{\"kind\":\"fresh\"") -> return home(false)
+            raw.startsWith("{\"kind\":\"consent\"") -> { reached = true; show(true) }
+            raw.startsWith("{\"kind\":\"ready\"") -> { reached = true; if (!byHand) show(false) }
             forAd && raw.startsWith("{\"kind\":\"skip\"") && raw.contains("\"ad\":false") -> close()
-            // Without a connection every song "fails": hold on instead of skipping the whole queue.
-            raw.startsWith("{\"kind\":\"error\"") && !Network.online -> return Network.lost()
+            // Without a connection every song that is not on the phone "fails": hold on instead of skipping the whole queue.
+            raw.startsWith("{\"kind\":\"error\"") && !Network.online && !raw.contains("\"own\":true") -> return Network.lost()
         }
         Core.ui?.emit("engine", raw)
     }
@@ -139,8 +183,9 @@ class Engine(app: Context) {
         "html.rusty-ad #movie_player{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;visibility:visible!important;background:#000;z-index:2147483001!important}'}));" +
         "h.classList.toggle('rusty-ad',$on);for(const ms of [0,150,500,1200])setTimeout(()=>dispatchEvent(new Event('resize')),ms)})()", null)
     private var byHand = false
-    fun login() { byHand = false; go(LOGIN); show(true) }
-    fun logout() { byHand = false; go(LOGOUT) }
+    fun login() { byHand = false; leave(); go(LOGIN); show(true) }
+    /** The kept page belongs to the account that is leaving. */
+    fun logout() { byHand = false; leave(); Kept.forget(app); go(LOGOUT) }
     fun open() { byHand = true; show(true) }
 
     private fun show(on: Boolean) {
@@ -155,11 +200,11 @@ class Engine(app: Context) {
         if (forAd) playerOnly(false)
         forAd = false
         show(false)
-        if (Uri.parse(view.url ?: "").host != MUSIC) go(HOME)
+        if (Uri.parse(view.url ?: "").host != MUSIC) home(false)
         Core.ui?.emit("engine", """{"kind":"window-closed"}""")
     }
 
-    fun destroy() = view.destroy()
+    fun destroy() { leave(); view.destroy() }
 
     companion object {
         private const val MUSIC = "music.youtube.com"

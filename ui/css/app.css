@@ -100,7 +100,8 @@ kbd { font: inherit; font-size: 12px; white-space: nowrap; }
 .shelf { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .sh { display: flex; align-items: center; justify-content: space-between; min-height: 32px; gap: 16px; }
 .note { align-items: flex-start; color: var(--t2); font-size: 15px; }
-.note .big { color: var(--on); }
+.note .big { color: var(--t); }
+.note .big.prim { color: var(--on); }
 .bio { color: var(--t2); line-height: 1.6; max-width: 72ch; white-space: pre-line; user-select: text; }
 
 .quicks { display: grid; grid-auto-flow: column; grid-template-rows: repeat(4, auto); grid-auto-columns: calc((100% - 12px) / 3); gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
@@ -133,7 +134,8 @@ kbd { font: inherit; font-size: 12px; white-space: nowrap; }
 .card.round > * { text-align: center; }
 .card .su { font-size: 12px; }
 .go { position: absolute; right: 8px; bottom: 8px; width: 42px; height: 42px; border-radius: 50%; background: var(--acc); color: var(--on); display: flex; align-items: center; justify-content: center; opacity: 0; transform: translateY(6px); transition: .15s; box-shadow: 0 6px 16px #0006; }
-.card:hover .go, .go:focus-visible { opacity: 1; transform: none; }
+.go .wait { width: 20px; height: 20px; margin: 0; border-width: 3px; border-color: color-mix(in oklab, currentColor 30%, transparent); border-top-color: currentColor; }
+.card:hover .go, .go:focus-visible, .go.busy { opacity: 1; transform: none; }
 
 .rows { display: flex; flex-direction: column; gap: 2px; margin: 0 -12px; }
 .rows.body { margin: 0; padding: 14px 16px 24px; }
@@ -183,6 +185,7 @@ kbd { font: inherit; font-size: 12px; white-space: nowrap; }
 .set.tall { flex-wrap: wrap; gap: 10px 20px; }
 .set.tall > b { width: 100%; }
 select { height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--raise); font-size: 13.5px; max-width: 190px; }
+select[data-k=fair] { max-width: 236px; }
 .tog { width: 46px; height: 26px; border-radius: 13px; background: var(--line); padding: 3px; flex: none; transition: background .15s; }
 .tog::before { content: ""; display: block; width: 20px; height: 20px; border-radius: 50%; background: var(--t2); transition: .15s; }
 .tog[aria-checked=true] { background: var(--acc); }
@@ -317,3 +320,48 @@ dialog input { height: 44px; padding: 0 14px; border-radius: 12px; border: 1px s
 @media (prefers-reduced-motion: reduce) { *, ::before { animation-duration: .01ms !important; transition-duration: .01ms !important; } .wait { animation-duration: 2s !important; } }
 /* On narrow home tiles the hidden buttons must not take room from the title. */
 .quicks .quick:not(:hover, :focus-within) :is(.dots, .save:not(.on)) { display: none; }
+
+/* Shuffle: off is plain, on is a tinted pill with a dot under it, smart is filled and has a sparkle. */
+.rec { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; padding: 1px 7px 1px 5px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 16px; vertical-align: 1px; color: var(--acc-t); background: color-mix(in oklab, var(--acc-t) 18%, transparent); }
+
+/* "On Air": a radio dial whose needle moves while the stream plays */
+.air { position: relative; display: flex; align-items: center; gap: 20px; width: 100%; height: 116px; margin: 22px 0 4px; padding: 0 24px 0 28px; border-radius: 20px; overflow: hidden; text-align: left; color: var(--t); background: linear-gradient(100deg, color-mix(in oklab, var(--acc) 34%, var(--panel)), var(--raise) 72%); }
+.air:hover { background: linear-gradient(100deg, color-mix(in oklab, var(--acc) 44%, var(--panel)), var(--raise) 78%); }
+.air .at { position: relative; display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.air .at b { font: 700 30px/1.1 var(--display, inherit); }
+.air .at span { color: var(--t2); font-size: 14.5px; }
+.air .dial { position: absolute; inset: 0 0 0 34%; color: var(--t);
+  background: repeating-linear-gradient(90deg, currentColor 0 1.5px, transparent 1.5px 12px) 0 100% / 100% 16px no-repeat, repeating-linear-gradient(90deg, currentColor 0 1.5px, transparent 1.5px 60px) 0 100% / 100% 32px no-repeat; opacity: .32; mask-image: linear-gradient(90deg, transparent, #000 35%, #000 80%, transparent); }
+.air .dial i { position: absolute; left: 46%; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--acc-t); }
+.air .dial { opacity: 1; color: color-mix(in oklab, var(--t) 34%, transparent); }
+.air .ap { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%; color: var(--on); background: var(--acc); }
+.air .ap .v { display: none; }
+.playing .air.on .ap .v { display: block; }
+.playing .air.on .ap .p { display: none; }
+.playing .air.on .dial i { animation: tune 14s ease-in-out infinite alternate; }
+.air .ap .wait { width: 24px; height: 24px; margin: 0; border-width: 3px; border-color: color-mix(in oklab, currentColor 30%, transparent); border-top-color: currentColor; }
+@keyframes tune { 0% { left: 46%; } 25% { left: 58%; } 45% { left: 53%; } 70% { left: 72%; } 100% { left: 34%; } }
+
+.sh-on, .sh-smart, .ib.act { position: relative; border-radius: 999px; }
+.ib.sh-on, .ib.sh-on:hover:not(:disabled), .ib.act, .ib.act:hover:not(:disabled) { color: var(--acc-t); background: color-mix(in oklab, var(--acc-t) 20%, transparent); }
+.ib.sh-smart, .ib.sh-smart:hover:not(:disabled) { color: var(--on); background: var(--acc); }
+.sh-on::after, .ib.act::after { content: ""; position: absolute; bottom: 3px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.hero .big[data-act=all-shuffle].on { background: var(--hf); color: var(--hb); }
+.hero:has([data-act=all-shuffle].on) [data-act=all-play] { background: var(--hs); color: var(--hf); }
+
+/* ---------- downloaded songs ---------- */
+.dl { display: none; width: 14px; height: 14px; margin-right: 6px; border-radius: 50%; vertical-align: -2px; flex: none; }
+.dl.done, .dl.on, .dl.wait, .dl.bad { display: inline-grid; place-items: center; }
+.dl.done { background: var(--acc-t); color: var(--shell); }
+.dl.done .ic { width: 10px; height: 10px; }
+/* A ring that fills up. */
+.dl.on, .dl.wait { height: 14px; width: 14px; margin: 0 6px 0 0; border: 0; animation: none; background: conic-gradient(var(--acc-t) calc(var(--p) * 1%), var(--line) 0); -webkit-mask: radial-gradient(closest-side, #0000 62%, #000 66%); mask: radial-gradient(closest-side, #0000 62%, #000 66%); }
+.dl.bad { box-shadow: inset 0 0 0 1.5px var(--t2); }
+.dl.bad::before { content: '!'; font-size: 10px; font-weight: 700; line-height: 1; color: var(--t2); }
+.mi.dim, .ib.dim { opacity: .5; }
+.hero .dla.on { background: var(--hf); color: var(--hb); }
+.hero .dls { margin: 10px 0 0; font-size: 13px; }
+.hero .dls:empty { display: none; }
+.dlq .save, .dlq .dots { display: none !important; }
+.dlq .quick .ib { opacity: 1; }
+body.offline [data-song-row]:not(.here, .cur) { opacity: .45; }

@@ -15,8 +15,14 @@ object Covers {
     private const val KEEP = 80
 
     private fun dir(c: Context) = File(c.filesDir, "covers").apply { mkdirs() }
-    private fun file(c: Context, url: String) =
-        File(dir(c), MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) })
+    /** Pictures of downloaded songs: they stay as long as the songs do. */
+    private fun pinned(c: Context) = File(c.filesDir, "pinned").apply { mkdirs() }
+    private fun name(url: String) = MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+    private fun file(c: Context, url: String) = File(pinned(c), name(url)).takeIf { it.isFile } ?: File(dir(c), name(url))
+
+    /** Not on the main thread. */
+    fun pin(c: Context, url: String): ByteArray = bytes(c, url).also { File(pinned(c), name(url)).writeBytes(it) }
+    fun unpin(c: Context, url: String) { File(pinned(c), name(url)).delete() }
 
     /** Not on the main thread. */
     fun bytes(c: Context, url: String): ByteArray {

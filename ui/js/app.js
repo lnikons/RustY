@@ -1,16 +1,20 @@
 // Starts the app: window frame, router, player bar, "Now playing", mini player and all clicks.
-import { engine, invoke, listen, send, win } from './bridge.js';
+import { engine, hello, invoke, listen, net, send, win } from './bridge.js';
+import * as D from './downloads.js';
 import * as A from './api.js';
 import { guessLang, setLang, t } from './i18n.js';
 import * as L from './library.js';
 import * as M from './menus.js';
-import { pages, playlistChanged } from './pages.js';
-import { sized } from './parse.js';
+import { markDownloads, pages, playlistChanged } from './pages.js';
+import { sized } from './art.js';
 import * as Pl from './player.js';
 import * as S from './settings.js';
+import './smart.js';
+import { from, playPage, playTarget, warm } from './start.js';
 import * as Th from './theme.js';
 import * as U from './update.js';
-import { $, $$, artists, ask, big, btn, card, closePopup, cover, esc, forget, icon, listOf, markPlaying, note, quick, saveBtn, skeleton, thing, time, toast } from './ui.js';
+import { resumeWave, startWave } from './wave.js';
+import { $, $$, artists, ask, big, btn, busy, card, closePopup, cover, esc, forget, icon, listOf, markAir, markPlaying, markShuffle, note, quick, recMark, saveBtn, shuffleBtn, skeleton, thing, time, toast } from './ui.js';
 
 const { player, current } = Pl;
 const LOGO = '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 22 22"><circle cx="11" cy="11" r="11" fill="var(--acc)"/><path d="M7 8v6M11 5.5v11M15 8v6" stroke="var(--on)" stroke-width="2.2" stroke-linecap="round"/></svg>RustY';
@@ -20,6 +24,7 @@ const trail = [];
 let at = -1;
 let view = {}; // what the open page returned
 let turn = 0;
+let failed = false;
 const here = () => trail[at] ?? { page: '', args: {} };
 
 export function go(page, args = {}) {
@@ -46,6 +51,7 @@ async function show(back = false, quiet = false) {
   drawSide();
   $('[data-act=back]').disabled = at <= 0;
   $('[data-act=fwd]').disabled = at >= trail.length - 1;
+  failed = false;
   const q = $('#q');
   if (document.activeElement !== q) q.value = h.page === 'search' ? h.args.q ?? '' : '';
   try {
@@ -55,16 +61,18 @@ async function show(back = false, quiet = false) {
     const y = quiet ? el.scrollTop : back ? h.scroll ?? 0 : 0;
     el.innerHTML = v.html;
     el.scrollTop = y;
-    markPlaying();
+    mark();
     forget();
     fill();
   } catch (e) {
     if (my !== turn) return;
     console.error(e);
     view = {};
-    el.innerHTML = note(e.offline ? t('offline') : t('failed'), big('retry', t('retry'), '', 'prim'));
+    failed = true;
+    el.innerHTML = note(e.offline || !net.online ? t('offline') : t('failed'), big('retry', t('retry'), '', 'prim') + (D.ready().length ? big('downloads', t('downloads'), 'download') : ''));
   }
 }
+const mark = () => { markPlaying(); markShuffle(view.data?.id); markAir(); };
 function fill() {
   const el = $('#page');
   if (view.more && el.scrollHeight - el.scrollTop - el.clientHeight < 900) {
@@ -102,8 +110,8 @@ function drawSide() {
   const h = here();
   const nav = (page, ic, label, on) => `<button class="nav${on ? ' on' : ''}" data-act="${page}"${on ? ' aria-current="page"' : ''}>${icon(ic, 20)}${label}</button>`;
   const y = $('#side .pls')?.scrollTop ?? 0;
-  $('#side').innerHTML = nav('home', 'house', t('home'), h.page === 'home') + nav('search', 'search', t('search'), h.page === 'search') + nav('library', 'library', t('library'), h.page === 'library')
-    + nav('liked', 'heart', t('liked'), h.args.id === 'LM')
+  $('#side').innerHTML = nav('home', 'house', t('home'), h.page === 'home') + nav('search', 'search', t('search'), h.page === 'search') + nav('library', 'library', t('library'), h.page === 'library' && h.args.tab !== 'downloads')
+    + nav('liked', 'heart', t('liked'), h.args.id === 'LM') + nav('downloads', 'download', t('downloads'), h.args.tab === 'downloads')
     + (engine.loggedIn ? `<div class="pt"><span>${t('playlists')}</span>${btn('new-playlist', t('newPlaylist'), 'plus', 18)}</div><div class="pls">${L.library.playlists.map((p) => `<button class="pl${h.args.id === p.id ? ' on' : ''}" data-act="playlist" data-id="${esc(p.id)}" title="${esc(p.title)}">${cover(p.image, 32)}<span>${esc(p.title)}</span></button>`).join('')}</div>`
       : `<div class="pls"></div>${engine.loggedIn === false ? big('login', t('login'), '', 'prim') : ''}`)
     + nav('settings', 'settings', t('settings'), h.page === 'settings');
@@ -150,12 +158,12 @@ function bindSearch() {
 // ---------- player ----------
 const range = (act, max, value, label) => (max = Number(max) || 0, value = Number(value) || 0, `<input type="range" data-r="${act}" min="0" max="${max}" step="any" value="${value}" aria-label="${label}" style="--p:${max ? (value / max) * 100 : 0}%">`);
 const timeline = () => `<div class="tl"><span class="t0">0:00</span>${range('seek', player.duration || 1, Pl.position(), t('seek'))}<span class="t1">${time(player.duration)}</span></div>`;
-const controls = () => `<div class="ctl">${btn('shuffle', t('shuffle'), 'shuffle', 18, player.shuffle ? 'act' : '')}${btn('prev', t('prev'), 'skip-back')}<button class="pp" data-act="toggle-play" aria-label="${player.playing ? t('pause') : t('play')}">${icon(player.playing ? 'pause-fill' : 'play-fill', 20)}</button>${btn('next', t('next'), 'skip-forward')}${btn('repeat', t('repeat'), player.repeat === 'one' ? 'repeat-1' : 'repeat', 18, player.repeat !== 'off' ? 'act' : '')}</div>`;
+const controls = () => `<div class="ctl">${shuffleBtn(18)}${btn('prev', t('prev'), 'skip-back')}<button class="pp" data-act="toggle-play" aria-label="${player.playing ? t('pause') : t('play')}">${icon(player.playing ? 'pause-fill' : 'play-fill', 20)}</button>${btn('next', t('next'), 'skip-forward')}${btn('repeat', t('repeat'), player.repeat === 'one' ? 'repeat-1' : 'repeat', 18, player.repeat !== 'off' ? 'act' : '')}</div>`;
 
 function drawPlayer() {
   const s = current();
   const v = S.get('volume');
-  $('#player').innerHTML = `<div class="pn">${s ? `<button class="pc" data-act="now" aria-label="${t('openNow')}" title="${t('openNow')}">${cover(s.image, 60)}</button><div class="tt" data-i-now><span class="ti">${esc(s.title)}</span><span class="su">${artists(s)}</span></div>${saveBtn(s)}` : ''}</div>
+  $('#player').innerHTML = `<div class="pn">${s ? `<button class="pc" data-act="now" aria-label="${t('openNow')}" title="${t('openNow')}">${cover(s.image, 60)}</button><div class="tt" data-i-now><span class="ti">${esc(s.title)}</span><span class="su">${recMark(s)}${artists(s)}</span></div>${saveBtn(s)}` : ''}</div>
     <div class="pm">${controls()}${timeline()}</div>
     <div class="pr"><span class="adn" hidden>${t('ad')}</span>${btn('lyrics', t('lyrics'), 'mic-vocal', 19)}${btn('queue', t('queue'), 'list-music', 19)}${btn('mini', t('miniPlayer'), 'mini', 19)}${btn('mute', t('volume'), v ? (v < 40 ? 'volume-1' : 'volume-2') : 'volume-x', 19)}${range('volume', 100, v, t('volume'))}</div>`;
   tick();
@@ -167,7 +175,7 @@ function drawState() {
     if (inside) $(`.ctl [data-act="${inside}"]`)?.focus();
   }
   for (const a of $$('.adn')) a.hidden = !player.ad;
-  markPlaying();
+  mark();
 }
 let dragging = false;
 function tick() {
@@ -205,7 +213,7 @@ function drawNow() {
   const el = $('#now');
   el.hidden = false;
   el.innerHTML = `<header data-tauri-drag-region><button class="link" data-act="now-close">${icon('chevron-down', 22)}${t('collapse')}</button><div class="gap" data-tauri-drag-region></div>${winButtons()}</header>
-    <div class="nb"><div class="nl"><img class="art" src="${esc(sized(s.image, 900))}" alt=""><div class="nt"><div class="tt"><h1>${esc(s.title)}</h1><span class="su">${artists(s)}${s.album?.name ? ` · <a href="#" data-act="album" data-id="${esc(s.album.id)}">${esc(s.album.name)}</a>` : ''}</span></div>${saveBtn(s)}${btn('menu-now', t('more'), 'ellipsis', 22)}</div><span class="adn"${player.ad ? '' : ' hidden'}>${t('ad')}</span>${timeline()}${controls()}</div>
+    <div class="nb"><div class="nl"><img class="art" src="${esc(sized(s.image, 900))}" alt=""><div class="nt"><div class="tt"><h1>${esc(s.title)}</h1><span class="su">${recMark(s)}${artists(s)}${s.album?.name ? ` · <a href="#" data-act="album" data-id="${esc(s.album.id)}">${esc(s.album.name)}</a>` : ''}</span></div>${saveBtn(s)}${btn('menu-now', t('more'), 'ellipsis', 22)}</div><span class="adn"${player.ad ? '' : ' hidden'}>${t('ad')}</span>${timeline()}${controls()}</div>
     <div class="nr"><div class="tabs" role="tablist">${['lyrics', 'queue'].map((k) => `<button role="tab" aria-selected="${nowTab === k}" data-act="now-tab" data-v="${k}">${t(k)}</button>`).join('')}</div><div id="nowbody"></div></div></div>`;
   nowTab === 'queue' ? drawQueue() : drawLyrics();
   tick();
@@ -282,20 +290,12 @@ const playFrom = (el) => {
   if (el.closest('[data-q]')) return Pl.jump(Number(el.closest('[data-q]').dataset.q));
   if (song.id === current()?.id) return Pl.toggle();
   const list = listOf(el);
-  if (list) Pl.playSongs(list, Math.max(0, list.indexOf(song)), view.data?.title ?? '');
+  const page = view.data;
+  if (list && list === page?.songs) M.guard(playPage(page, list.indexOf(song)));
+  else if (list) Pl.playSongs(list, Math.max(0, list.indexOf(song)), page?.title ?? '');
   else M.guard(Pl.playRadio(song));
 };
-const playAll = async (shuffle) => {
-  const d = view.data;
-  Pl.toggleShuffle(shuffle);
-  Pl.playSongs(d.songs, shuffle ? Math.floor(Math.random() * d.songs.length) : 0, d.title);
-  // Long playlists arrive in parts: queue the rest while the first song plays.
-  if (d.next) {
-    const first = current();
-    const all = await A.wholePlaylist(d.id).catch(() => []);
-    if (current() === first) Pl.enqueue(all.slice(d.songs.length));
-  }
-};
+const playAll = (shuffle) => M.guard(playPage(view.data, null, { shuffle }));
 async function changeSettingsPage() { if (here().page === 'settings') await show(false, true); }
 
 const acts = {
@@ -303,14 +303,15 @@ const acts = {
   home: () => go('home'), search: () => { go('search', here().page === 'search' ? here().args : {}); $('#q').focus(); }, library: () => go('library'), liked: () => go('playlist', { id: 'LM' }), settings: () => go('settings'),
   playlist: (b) => go('playlist', { id: b.dataset.id }), album: (b) => go('album', { id: b.dataset.id }), artist: (b) => go('artist', { id: b.dataset.id }),
   min: () => win.minimize(), max: () => win.toggleMaximize(), close: () => win.close(),
-  'toggle-play': () => Pl.toggle(), next: () => Pl.next(), prev: () => Pl.prev(), shuffle: () => Pl.toggleShuffle(), repeat: () => Pl.cycleRepeat(),
+  'toggle-play': () => Pl.toggle(), next: () => Pl.next(), prev: () => Pl.prev(), shuffle: () => { Pl.cycleShuffle(); if (Pl.shuffleMode() === 'smart') toast(t('smartOn')); }, repeat: () => Pl.cycleRepeat(),
   mute: () => { const v = S.get('volume'); if (v) { acts.vol = v; Pl.setVolume(0); } else Pl.setVolume(acts.vol || 70); },
   now: () => (nowTab ? closeNow() : openNow('lyrics')), lyrics: () => openNow('lyrics'), queue: () => openNow('queue'), 'now-close': closeNow, 'now-tab': (b) => openNow(b.dataset.v),
   lrc: (b) => { handScroll = 0; Pl.seek(Number(b.dataset.t)); },
   mini: () => setMini(true), 'mini-off': () => setMini(false),
   open: (b) => open(thing(b)), more: (b) => { const m = thing(b); open({ kind: m.type, target: m, title: m.title }); },
+  wave: (b) => { if (player.wave && current()) Pl.toggle(); else busy($('.ap', b), M.guard(startWave())).catch(() => {}); },
   'row-play': playFrom,
-  'card-play': async (b) => { const c = thing(b); c.kind === 'song' || c.target.type === 'mix' ? open(c) : Pl.playSongs(await M.guard(M.songsOf(c.target)), 0, c.title); },
+  'card-play': (b) => { const c = thing(b); busy($('.go', b.closest('.card') ?? b) ?? null, c.kind === 'song' || c.target.type === 'mix' ? Promise.resolve(open(c)) : M.guard(playTarget(c.target, c.title))).catch(() => {}); },
   'best-play': async (b) => {
     const c = thing(b);
     if (c.kind === 'song') return M.guard(Pl.playRadio(c));
@@ -331,7 +332,21 @@ const acts = {
   'search-chip': (b) => go('search', { q: here().args.q, params: b.dataset.v, chips: view.chips }),
   'lib-tab': (b) => go('library', { tab: b.dataset.v }),
   login: () => { welcomed(); invoke('engine_login'); }, guest: welcomed,
-  logout: () => invoke('engine_logout'), engine: () => invoke('engine_show'),
+  logout: () => M.guard(M.signOut()),
+  downloads: () => go('library', { tab: 'downloads' }),
+  'dl-all': async () => {
+    const { data } = view;
+    const { done, busy: coming } = D.among(data.songs);
+    if (coming) return D.remove(data.songs.filter((s) => D.active(D.stateOf(s.id))).map((s) => s.id));
+    if (done && done >= data.songs.filter((s) => !s.unavailable).length) return M.removeDownloads(data.songs.filter((s) => D.stateOf(s.id)).map((s) => s.id), t('dlRemoveListAsk', data.title));
+    if (M.cantDownload()) return;
+    M.download(data.songs);
+    // The part of a long list that the page has not shown yet.
+    if (data.next) await M.guard((async () => { let first = true; for await (const songs of from(data)) { if (!first) D.download(songs); first = false; } })());
+  },
+  'dl-cancel': (b) => D.remove([thing(b).id]), 'dl-retry': (b) => M.download([thing(b)]),
+  'dl-cancel-all': () => D.remove(D.unfinished().map((d) => d.id)),
+  'dl-remove-all': () => M.removeDownloads(D.ready().map((d) => d.id), t('dlRemoveAllAsk')), engine: () => invoke('engine_show'),
   toggle: async (b) => {
     const k = b.dataset.k, on = b.getAttribute('aria-checked') !== 'true';
     if (k === 'autostart') await M.guard(invoke('set_autostart', { on })); else S.set(k, on);
@@ -391,6 +406,7 @@ document.addEventListener('click', (e) => {
   if (b.tagName === 'A') e.preventDefault();
   if (!b.disabled) acts[b.dataset.act]?.(b);
 });
+document.addEventListener('pointerdown', (e) => { const b = e.target.closest?.('.go'); if (b) warm(thing(b)?.target); }, { passive: true });
 document.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-song-row]'); if (r && !e.target.closest('button,a')) playFrom(r); });
 document.addEventListener('contextmenu', (e) => {
   if (e.target.closest('input')) return;
@@ -466,6 +482,7 @@ player.addEventListener('volume', () => {
   r.style.setProperty('--p', `${v}%`);
   $('[data-act=mute]').innerHTML = icon(v ? (v < 40 ? 'volume-1' : 'volume-2') : 'volume-x', 19);
 });
+player.addEventListener('cut', () => toast(t('cutList')));
 player.addEventListener('unplayable', (e) => toast(t('cantPlay', e.detail.title)));
 setInterval(() => player.playing && tick(), 250);
 
@@ -473,17 +490,21 @@ let lastActive = 0;
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (Date.now() - lastActive > 30000) { lastActive = Date.now(); send({ op: 'active' }); } });
 
 L.library.addEventListener('entry', (e) => playlistChanged(view.data, e.detail));
+const inDownloads = () => here().page === 'library' && here().args.tab === 'downloads';
+D.downloads.addEventListener('list', () => { if (inDownloads()) show(false, true); else markDownloads(view.data); });
+player.addEventListener('away', () => toast(t('offlineSong')));
+net.addEventListener('change', () => { if (net.online) { if (failed) show(); } else if (D.ready().length) toast(t('offlineNow')); });
 L.library.addEventListener('change', drawSide);
 let who = null;
 engine.addEventListener('ready', async (e) => {
-  if (who === e.detail.loggedIn) return;
+  if (who === e.detail.loggedIn) { if (failed) show(); return; }
   const first = who === null;
   who = e.detail.loggedIn;
   L.library.account = who ? await A.account().catch(() => null) : null;
   if (who) welcomed();
   drawMe();
   drawSide();
-  if (!first || (who && ['library', 'playlist', 'settings'].includes(here().page))) show();
+  if (!first || failed || (who && ['library', 'playlist', 'settings'].includes(here().page))) show();
   L.loadLibrary();
 });
 
@@ -496,6 +517,7 @@ S.onSetting((k, v) => {
 // ---------- start ----------
 setLang(S.get('lang') || guessLang());
 Pl.restore();
+resumeWave();
 await Th.initTheme();
 frame();
 if (current()) Th.setCover(sized(current().image, 200));

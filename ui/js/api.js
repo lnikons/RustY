@@ -28,21 +28,31 @@ export async function watch(videoId, playlistId, params) {
 }
 export const radio = (videoId) => watch(videoId, 'RDAMVM' + videoId, 'wAEB');
 
+/** The parts of an album or playlist `c` after `next`. `tries`: how often to ask for a part before giving up. */
+export async function* rest(c, next = c.next, tries = 1) {
+  for (let i = 0; next && i < 300; i++) {
+    let part;
+    for (let n = 1; !part; n++) {
+      try { part = await more(next); } catch (e) {
+        if (n >= tries) throw e;
+        await new Promise((r) => setTimeout(r, 800 * n));
+      }
+    }
+    const songs = c.fill(part.items.filter((x) => x.kind === 'song'));
+    if (!songs.length) break;
+    next = part.next;
+    yield { songs, next };
+  }
+}
+
 /** Every song of a playlist, however long it is. `onPage` gets each batch as it comes. */
 export async function wholePlaylist(id, onPage) {
   const p = await playlist(id);
   if (!p) return [];
-  onPage?.(p.tracks.slice());
-  let next = p.next;
-  for (let i = 0; next && i < 100; i++) {
-    const c = await more(next);
-    const songs = c.items.filter((x) => x.kind === 'song');
-    if (!songs.length) break;
-    p.tracks.push(...songs);
-    onPage?.(songs);
-    next = c.next;
-  }
-  return p.tracks;
+  onPage?.(p.tracks.slice(), p);
+  const songs = p.tracks.slice();
+  for await (const part of rest(p)) { songs.push(...part.songs); onPage?.(part.songs, p); }
+  return songs;
 }
 
 export const rate = (videoId, like) => api(like ? 'like/like' : 'like/removelike', { target: { videoId } });

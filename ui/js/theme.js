@@ -1,4 +1,5 @@
 // Colors: from the cover, from Windows, chosen by hand or from a custom theme.
+import { picture } from './art.js';
 import { invoke, listen } from './bridge.js';
 import * as S from './settings.js';
 
@@ -52,7 +53,7 @@ export function coverColors(url) {
   if (!cache.has(url)) {
     if (cache.size > 200) cache.delete(cache.keys().next().value);
     cache.set(url, (async () => {
-      const bmp = await createImageBitmap(new Blob([await invoke('fetch_image', { url })]), { resizeWidth: 48, resizeHeight: 48 });
+      const bmp = await createImageBitmap(picture(url) ?? new Blob([await invoke('fetch_image', { url })]), { resizeWidth: 48, resizeHeight: 48 });
       const g = new OffscreenCanvas(48, 48).getContext('2d');
       g.drawImage(bmp, 0, 0);
       return readColors(g.getImageData(0, 0, 48, 48).data);

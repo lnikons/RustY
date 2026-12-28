@@ -100,7 +100,8 @@ class Ui(private val app: Context) {
                 "bars" -> { Core.activity?.bars(a.optBoolean("dark", true)); done(null) }
                 "can_back" -> { Core.activity?.canBack(a.optBoolean("on")); done(null) }
                 "windows_accent" -> done(String.format("#%06x", app.getColor(android.R.color.system_accent1_500) and 0xffffff))
-                "fetch_image" -> inBackground { Base64.encodeToString(Covers.bytes(app, a.getString("url")), Base64.NO_WRAP) }
+                "fetch_image" -> inBackground { Base64.encodeToString(a.getString("url").let { if (a.optBoolean("pin")) Covers.pin(app, it) else Covers.bytes(app, it) }, Base64.NO_WRAP) }
+                "unpin_image" -> inBackground { Covers.unpin(app, a.getString("url")); null }
                 "themes_list" -> inBackground { Themes.list(app) }
                 "theme_css" -> inBackground { Themes.css(app, a.getString("name")) }
                 "theme_save" -> inBackground { Themes.save(app, a.getString("name"), a.getString("ini"), a.optString("css").takeIf { !a.isNull("css") && it.isNotEmpty() }); null }

@@ -61,6 +61,9 @@ export function target(ep) {
   return null;
 }
 
+/** An episode of a podcast: it may play like a song, but is no music to recommend. */
+const talk = (r) => first(r, 'musicVideoType') === 'MUSIC_VIDEO_TYPE_PODCAST_EPISODE' || undefined;
+
 /** A row: a song, or an album / artist / playlist in search results. */
 export function row(r) {
   const cols = r.flexColumns?.map((c) => c.musicResponsiveListItemFlexColumnRenderer?.text) ?? [];
@@ -87,8 +90,8 @@ export function row(r) {
     kind: 'song', id: videoId, title, artists, image, time, duration: time ? seconds(time) : 0,
     album: albumId ? { id: albumId, name: album?.text ?? '' } : null,
     setId: r.playlistItemData?.playlistSetVideoId ?? first(r.menu, 'setVideoId'),
-    liked: first(r, 'likeStatus') === 'LIKE' ? true : undefined,
-    explicit: !!r.badges, unavailable: r.musicItemRendererDisplayPolicy?.includes('GREY_OUT') || undefined,
+    liked: first(r, 'likeStatus') === 'LIKE' ? true : undefined, disliked: first(r, 'likeStatus') === 'DISLIKE' ? true : undefined,
+    explicit: !!r.badges, unavailable: r.musicItemRendererDisplayPolicy?.includes('GREY_OUT') || undefined, talk: talk(r),
   };
 }
 
@@ -98,7 +101,7 @@ export function card(r) {
   const base = { title: text(r.title), subtitle: parts(r.subtitle?.runs).join(' · '), image: thumb(r.thumbnailRenderer) };
   if (go.type === 'video') {
     const artists = people(r.subtitle?.runs);
-    return { kind: 'song', card: true, id: go.id, artists: artists.length ? artists : [{ id: '', name: parts(r.subtitle?.runs)[0] ?? '' }], album: null, time: '', duration: 0, ...base };
+    return { kind: 'song', card: true, id: go.id, artists: artists.length ? artists : [{ id: '', name: parts(r.subtitle?.runs)[0] ?? '' }], album: null, time: '', duration: 0, talk: talk(r.navigationEndpoint), ...base };
   }
   return { kind: go.type, target: go, round: r.thumbnailCropStyle?.includes('CIRCLE') || r.thumbnailRenderer?.musicThumbnailRenderer?.thumbnailCrop?.includes('CIRCLE'), ...base };
 }
@@ -112,7 +115,7 @@ export function queued(r) {
   return {
     kind: 'song', id: r.videoId, title: text(r.title), artists: artists.length ? artists : [{ id: '', name: parts(by)[0] ?? '' }],
     album: album ? { id: pageId(album.navigationEndpoint), name: album.text } : null, image: thumb(r.thumbnail), time, duration: time ? seconds(time) : 0,
-    liked: first(r.menu, 'likeStatus') === 'LIKE' ? true : undefined,
+    liked: first(r.menu, 'likeStatus') === 'LIKE' ? true : undefined, disliked: first(r.menu, 'likeStatus') === 'DISLIKE' ? true : undefined, talk: talk(r.navigationEndpoint),
   };
 }
 
@@ -206,8 +209,11 @@ export function collection(d) {
   const image = thumb(h.thumbnail) || thumb(d.background);
   const artists = people(h.straplineTextOne?.runs ?? h.subtitle?.runs);
   const album = all(h, 'musicPlayButtonRenderer').length && !first(d, 'musicPlaylistShelfRenderer');
-  if (album) for (const t of tracks) { t.image ||= image; if (!t.artists.length) t.artists = artists; }
+  // Songs of an album come without what they all have in common.
+  const fill = (songs) => { if (album) for (const t of songs) { t.image ||= image; if (!t.artists.length) t.artists = artists; } return songs; };
+  fill(tracks);
   return {
+    fill,
     title: text(h.title), subtitle: parts(h.subtitle?.runs), info: parts(h.secondSubtitle?.runs), image, artists,
     author: text(first(h.facepile, 'text')) || first(h.facepile, 'content') || '',
     description: text(first(h.description, 'description')), tracks, next: more(shelf),

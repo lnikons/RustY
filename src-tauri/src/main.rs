@@ -6,6 +6,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod engine;
+mod kept;
 mod system;
 mod themes;
 mod update;
@@ -28,6 +29,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(system::Shared::default())
         .manage(update::Pending::default())
+        .manage(kept::Kept::default())
         .setup(|app| {
             let handle = app.handle();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::default())

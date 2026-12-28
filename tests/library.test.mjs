@@ -5,6 +5,8 @@ import test, { beforeEach } from 'node:test';
 // The app's own long timeouts must not keep the test run alive.
 const later = setTimeout;
 globalThis.setTimeout = (...a) => later(...a).unref();
+const every = setInterval;
+globalThis.setInterval = (...a) => every(...a).unref();
 console.warn = () => {};
 const store = {};
 globalThis.localStorage = store;
@@ -240,6 +242,24 @@ test('removing a row removes that very entry', async () => {
   site.lists.PL = [e('b', 's1'), e('a'), e('b', 's2')];
   await L.removeRow('PL', { ...song('b'), setId: k('s1') });
   assert.equal(sets(), 'old-a s2');
+});
+
+test('taking an old song out shows at once, and it comes back if the site refuses', async () => {
+  await L.setInPlaylist('PL', song('x'), true);
+  await idle();
+  assert.equal(L.isSaved('x'), true);
+  news = [];
+  site.slowEdit = gate();
+  let job = L.setInPlaylist('PL', song('x'), false);
+  assert.deepEqual([news, L.isSaved('x')], [['-x'], false]);
+  site.slowEdit.open();
+  await job;
+  assert.deepEqual([news, L.isSaved('x'), sets()], [['-x'], false, 'old-a old-b old-c']);
+  site.failEdit = (a) => a.action === 'ACTION_REMOVE_VIDEO';
+  job = L.setInPlaylist('PL', song('a'), false);
+  assert.equal(L.isSaved('a'), false);
+  await assert.rejects(job);
+  assert.deepEqual([news, L.isSaved('a')], [['-x', '-a', '+a'], true]);
 });
 
 test('a list loaded while a song is on its way shows the song, and never a removed repeat', async () => {

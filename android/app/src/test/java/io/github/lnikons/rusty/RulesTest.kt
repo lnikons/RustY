@@ -30,6 +30,9 @@ class RulesTest {
     }
 
     @Test fun themeNamesAreNeverPaths() {
+        assertTrue(Rules.keptAllowed("https://music.youtube.com/", "text/html"))
+        assertTrue(Rules.keptAllowed("https://music.youtube.com/s/player/1/base.js", "text/javascript"))
+        for (u in listOf("https://music.youtube.com/logout", "https://evil.com/s/x.js", "https://music.youtube.com.evil.com/s/x.js")) assertFalse(u, Rules.keptAllowed(u, "text/javascript"))
         assertTrue(Rules.themeNameOk("Мій Dribbblish 2"))
         for (n in listOf("", ".", "..", "../a", "a/b", "a\\b", "C:", "a\u0000", "a.", "x".repeat(81))) assertFalse(n, Rules.themeNameOk(n))
     }

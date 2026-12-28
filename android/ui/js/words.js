@@ -9,6 +9,7 @@ Object.assign(_all, {
   updReady: ['Завантажено, лишилося встановити', 'Скачано, осталось установить', 'Downloaded, install to finish'],
   updRestart: ['Встановити', 'Установить', 'Install'],
   nowPlaying: ['Зараз грає', 'Сейчас играет', 'Now playing'],
+  starting: ['Вмикаємо…', 'Включаем…', 'Starting…'],
   skip: ['Пропустити', 'Пропустить', 'Skip'],
   skipAd: ['Пропустити на YouTube', 'Пропустить на YouTube', 'Skip on YouTube'],
   share: ['Поділитися', 'Поделиться', 'Share'],

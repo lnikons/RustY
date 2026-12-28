@@ -35,6 +35,10 @@ object Rules {
         if (Regex("googleusercontent\\.com|ggpht\\.com").containsMatchIn(url)) url.replace(Regex("=(w\\d+-h\\d+|s\\d+)[^=]*$"), "=w$px-h$px-l90-rj") else url
 
     /** A theme name is a single folder name, never a path. */
+    /** Files of the music page that may be kept for opening it without a connection. */
+    fun keptAllowed(url: String, type: String) =
+        url == "https://music.youtube.com/" && type == "text/html" || url.startsWith("https://music.youtube.com/s/") && type == "text/javascript"
+
     fun themeNameOk(name: String) = name.isNotEmpty() && name.length <= 80 && !name.startsWith(".") &&
         !name.endsWith(".") && !name.endsWith(" ") && name.none { it in "/\\:*?\"<>|" || it.isISOControl() }
 

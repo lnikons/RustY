@@ -2,6 +2,7 @@
 import { engine, invoke } from './bridge.js';
 import { getLang, LANGS, t } from './i18n.js';
 import { library } from './library.js';
+import { downloadsLine, fairLine, saveToLine } from './pages.js';
 import * as S from './settings.js';
 import * as Th from './theme.js';
 import * as U from './update.js';
@@ -24,7 +25,7 @@ export async function settingsPage() {
     data: {},
     html: `<div class="pad"><h1>${t('settings')}</h1><div id="update">${U.panel()}</div>
       ${group(t('account'), line(engine.loggedIn ? library.account?.name || t('signedIn') : t('notSigned'), '', engine.loggedIn ? big('logout', t('logout'), 'log-out') : big('login', t('login'), '', 'prim')))}
-      ${group(t('playback'), toggle('autoplay', 'autoplay', 'autoplayNote') + line(t('battery'), t('batteryNote'), free ? `<span class="ok">${icon('check', 18)}${t('batteryOn')}</span>` : big('battery', t('allow'), '')) + line(t('openEngine'), t('openEngineNote'), big('engine', t('open'), '')))}
+      ${group(t('playback'), fairLine() + saveToLine() + toggle('autoplay', 'autoplay', 'autoplayNote') + downloadsLine() + line(t('battery'), t('batteryNote'), free ? `<span class="ok">${icon('check', 18)}${t('batteryOn')}</span>` : big('battery', t('allow'), '')) + line(t('openEngine'), t('openEngineNote'), big('engine', t('open'), '')))}
       <section class="shelf">${head(t('widgets'))}<p class="bio">${t('widgetsNote')}</p><div class="wids">${['row', 'shelf', 'recent', 'disc'].map((k) => `<button data-act="widget" data-v="${k}"><span class="wid ${k}">${art[k]}</span><b>${t('w' + k[0].toUpperCase() + k.slice(1))}</b></button>`).join('')}</div></section>
       ${group(t('look'), line(t('language'), '', select('lang', t('language'), getLang(), LANGS))
         + (active ? (active.schemes.length > 1 ? line(t('scheme'), active.name, select('scheme', t('scheme'), S.get('scheme') || active.schemes[0][0], Object.fromEntries(active.schemes.map(([n]) => [n, n])))) : '')
