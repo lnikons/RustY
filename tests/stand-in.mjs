@@ -1,5 +1,5 @@
 // A stand-in for Tauri and YouTube Music behind it: a library with playlists that come in parts, likes and radios.
-import { beforeEach } from 'node:test';
+import { after, beforeEach } from 'node:test';
 
 export const later = setTimeout;
 globalThis.setTimeout = (...a) => later(...a).unref();
@@ -7,6 +7,9 @@ console.warn = () => {};
 globalThis.localStorage = {};
 const every = setInterval;
 globalThis.setInterval = (...a) => every(...a).unref();
+// The app's timers don't hold the process, so this one does until the last test is over (Node 22 leaves at once otherwise).
+const alive = every(() => {}, 1000);
+after(() => clearInterval(alive));
 globalThis.document = { documentElement: {} };
 let onEngine;
 export const tell = (kind, payload) => onEngine({ kind, payload });

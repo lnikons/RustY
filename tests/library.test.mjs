@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { beforeEach } from 'node:test';
+import test, { after, beforeEach } from 'node:test';
 
 // A stand-in for Tauri with a small YouTube Music behind it: playlists with entry ids, read page by page.
 // The app's own long timeouts must not keep the test run alive.
@@ -7,6 +7,9 @@ const later = setTimeout;
 globalThis.setTimeout = (...a) => later(...a).unref();
 const every = setInterval;
 globalThis.setInterval = (...a) => every(...a).unref();
+// The app's timers don't hold the process, so this one does until the last test is over (Node 22 leaves at once otherwise).
+const alive = every(() => {}, 1000);
+after(() => clearInterval(alive));
 console.warn = () => {};
 const store = {};
 globalThis.localStorage = store;

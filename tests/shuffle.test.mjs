@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import test, { beforeEach } from 'node:test';
+import test, { after, beforeEach } from 'node:test';
 
 // A stand-in for the app and the site: lists of songs that come in parts of 100, with answers slow enough to overlap.
 const later = setTimeout;
 globalThis.setTimeout = (f, ms, ...a) => later(f, Math.min(ms, 20), ...a).unref();
 const every = setInterval;
 globalThis.setInterval = (...a) => every(...a).unref();
+// The app's timers don't hold the process, so this one does until the last test is over (Node 22 leaves at once otherwise).
+const alive = every(() => {}, 1000);
+after(() => clearInterval(alive));
 console.error = () => {};
 const store = globalThis.localStorage = {};
 globalThis.document = { documentElement: {}, hidden: false, addEventListener() {}, querySelectorAll: () => [] };
